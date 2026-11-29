@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/routine.dart';
@@ -6,7 +7,7 @@ import '../models/routine_set.dart';
 import 'database_helper.dart';
 
 class RoutineDao {
-  final _supabase = Supabase.instance.client;
+  SupabaseClient get _supabase => Supabase.instance.client;
   Future<Routine> insertRoutine(Routine routine) async {
     final db = await DatabaseHelper.database;
     final uuid = routine.uuid ?? generateUUID();
@@ -84,14 +85,44 @@ class RoutineDao {
     return maps.map(RoutineSet.fromMap).toList();
   }
 
-  Future<void> deleteRoutine(int id) async {
-    final user = _supabase.auth.currentUser;
-    if (user != null) {
-      try {
-        await _supabase.from('routines').delete().eq('id', id);
-      } catch (_) {}
+  Future<void> deleteRoutine(
+    int id, {
+    @visibleForTesting Database? dbOverride,
+    @visibleForTesting Future<void> Function(String column, Object value)? deleteRemoteWhere,
+  }) async {
+    final db = dbOverride ?? await DatabaseHelper.database;
+    final rows = await db.query(
+      'routines',
+      columns: ['uuid', 'is_synced'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    final uuid = rows.isNotEmpty ? rows.first['uuid'] as String? : null;
+    final isSynced = rows.isNotEmpty && (rows.first['is_synced'] as int? ?? 0) == 1;
+
+    if (deleteRemoteWhere != null) {
+      if (uuid != null) {
+        try {
+          await deleteRemoteWhere('uuid', uuid);
+        } catch (_) {}
+      } else if (isSynced) {
+        try {
+          await deleteRemoteWhere('id', id);
+        } catch (_) {}
+      }
+    } else {
+      final user = _supabase.auth.currentUser;
+      if (user != null) {
+        try {
+          if (uuid != null) {
+            await _supabase.from('routines').delete().eq('uuid', uuid);
+          } else if (isSynced) {
+            await _supabase.from('routines').delete().eq('id', id);
+          }
+        } catch (_) {}
+      }
     }
-    final db = await DatabaseHelper.database;
     await db.delete('routines', where: 'id = ?', whereArgs: [id]);
   }
 

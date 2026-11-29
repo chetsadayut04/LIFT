@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'core/providers/translation_provider.dart';
@@ -114,6 +115,14 @@ class _AppState extends ConsumerState<App> {
       themeMode: ThemeMode.dark,
       theme: _theme(ThemeMode.dark),
       darkTheme: _theme(ThemeMode.dark),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: isRecovery
           ? const ResetPasswordScreen()
           : user == null
@@ -254,6 +263,7 @@ class _AppState extends ConsumerState<App> {
         backgroundColor: bg,
         foregroundColor: textPrimary,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,

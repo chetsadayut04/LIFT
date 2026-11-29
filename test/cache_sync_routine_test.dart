@@ -1,0 +1,278 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:weightlifting_tracker/core/database/database_helper.dart';
+import 'package:weightlifting_tracker/core/database/routine_dao.dart';
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  late Database db;
+
+  setUp(() async {
+    db = await DatabaseHelper.openInMemoryForTest();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  List<dynamic> remotePayload({
+    required List<Map<String, dynamic>> routines,
+    required List<Map<String, dynamic>> routineExercises,
+    required List<Map<String, dynamic>> routineSets,
+  }) =>
+      [
+        <Map<String, dynamic>>[], // sessions
+        <Map<String, dynamic>>[], // exercises
+        <Map<String, dynamic>>[], // sets
+        <Map<String, dynamic>>[], // exercise_configs
+        null, // profile
+        <Map<String, dynamic>>[], // weight_logs
+        routines,
+        routineExercises,
+        routineSets,
+      ];
+
+  test(
+    'preserves unsynced new routine with exercises/sets on upload failure without ID collision',
+    () async {
+      final localRoutineId = await db.insert('routines', {
+        'id': 1,
+        'uuid': 'local-routine-uuid',
+        'name': 'Offline Push Day',
+        'created_at': 2000,
+        'is_synced': 0,
+      });
+      final localExId = await db.insert('routine_exercises', {
+        'id': 1,
+        'uuid': 'local-ex-uuid',
+        'routine_id': localRoutineId,
+        'name': 'Bench Press',
+        'order_index': 0,
+        'is_synced': 0,
+      });
+      await db.insert('routine_sets', {
+        'id': 1,
+        'uuid': 'local-set-uuid',
+        'routine_exercise_id': localExId,
+        'set_number': 1,
+        'weight_kg': 80.0,
+        'reps': 8,
+        'is_warmup': 0,
+        'is_synced': 0,
+      });
+
+      await DatabaseHelper.clearAndPopulateCache(
+        dbOverride: db,
+        syncUnsyncedRoutines: () async {
+          throw Exception('simulated upload failure');
+        },
+        fetchRemoteData: () async => remotePayload(
+          routines: [
+            {
+              'id': 1,
+              'uuid': 'remote-routine-uuid',
+              'name': 'Remote Pull Day',
+              'created_at': 1000,
+            },
+          ],
+          routineExercises: [
+            {
+              'id': 1,
+              'uuid': 'remote-ex-uuid',
+              'routine_id': 1,
+              'name': 'Barbell Row',
+              'order_index': 0,
+            },
+          ],
+          routineSets: [
+            {
+              'id': 1,
+              'uuid': 'remote-set-uuid',
+              'routine_exercise_id': 1,
+              'set_number': 1,
+              'weight_kg': 70.0,
+              'reps': 10,
+              'is_warmup': false,
+            },
+          ],
+        ),
+      );
+
+      final routines = await db.query('routines', orderBy: 'created_at ASC');
+      expect(routines.length, 2);
+      expect(routines[0]['uuid'], 'remote-routine-uuid');
+      expect(routines[0]['is_synced'], 1);
+      expect(routines[1]['uuid'], 'local-routine-uuid');
+      expect(routines[1]['name'], 'Offline Push Day');
+      expect(routines[1]['is_synced'], 0);
+      expect(routines[1]['id'], isNot(routines[0]['id']));
+
+      final localExs = await db.query(
+        'routine_exercises',
+        where: 'routine_id = ?',
+        whereArgs: [routines[1]['id']],
+      );
+      expect(localExs.length, 1);
+      expect(localExs.first['name'], 'Bench Press');
+
+      final localSets = await db.query(
+        'routine_sets',
+        where: 'routine_exercise_id = ?',
+        whereArgs: [localExs.first['id']],
+      );
+      expect(localSets.length, 1);
+      expect(localSets.first['weight_kg'], 80.0);
+      expect(localSets.first['reps'], 8);
+    },
+  );
+
+  test(
+    'preserves offline edit of an existing remote routine with original ID and no duplicates',
+    () async {
+      final localRoutineId = await db.insert('routines', {
+        'id': 10,
+        'uuid': 'shared-uuid-10',
+        'name': 'Updated Legs',
+        'created_at': 1000,
+        'is_synced': 0,
+      });
+      final localExId = await db.insert('routine_exercises', {
+        'uuid': 'edited-ex-uuid',
+        'routine_id': localRoutineId,
+        'name': 'Front Squat',
+        'order_index': 0,
+        'is_synced': 0,
+      });
+      await db.insert('routine_sets', {
+        'uuid': 'edited-set-uuid',
+        'routine_exercise_id': localExId,
+        'set_number': 1,
+        'weight_kg': 100.0,
+        'reps': 5,
+        'is_warmup': 0,
+        'is_synced': 0,
+      });
+
+      await DatabaseHelper.clearAndPopulateCache(
+        dbOverride: db,
+        syncUnsyncedRoutines: () async {
+          throw Exception('simulated upload failure');
+        },
+        fetchRemoteData: () async => remotePayload(
+          routines: [
+            {
+              'id': 10,
+              'uuid': 'shared-uuid-10',
+              'name': 'Old Legs',
+              'created_at': 1000,
+            },
+            {
+              'id': 20,
+              'uuid': 'remote-uuid-20',
+              'name': 'Upper Body',
+              'created_at': 1500,
+            },
+          ],
+          routineExercises: [
+            {
+              'id': 100,
+              'uuid': 'old-remote-ex-uuid',
+              'routine_id': 10,
+              'name': 'Back Squat',
+              'order_index': 0,
+            },
+            {
+              'id': 200,
+              'uuid': 'remote-ex-200',
+              'routine_id': 20,
+              'name': 'Overhead Press',
+              'order_index': 0,
+            },
+          ],
+          routineSets: [
+            {
+              'id': 1000,
+              'uuid': 'old-remote-set-uuid',
+              'routine_exercise_id': 100,
+              'set_number': 1,
+              'weight_kg': 90.0,
+              'reps': 5,
+              'is_warmup': false,
+            },
+            {
+              'id': 2000,
+              'uuid': 'remote-set-2000',
+              'routine_exercise_id': 200,
+              'set_number': 1,
+              'weight_kg': 50.0,
+              'reps': 8,
+              'is_warmup': false,
+            },
+          ],
+        ),
+      );
+
+      final routines = await db.query('routines', orderBy: 'created_at ASC');
+      expect(routines.length, 2);
+
+      final edited =
+          routines.where((r) => r['uuid'] == 'shared-uuid-10').toList();
+      expect(edited.length, 1);
+      expect(edited.first['id'], 10);
+      expect(edited.first['name'], 'Updated Legs');
+      expect(edited.first['is_synced'], 0);
+
+      final editedExs = await db.query(
+        'routine_exercises',
+        where: 'routine_id = ?',
+        whereArgs: [edited.first['id']],
+      );
+      expect(editedExs.length, 1);
+      expect(editedExs.first['name'], 'Front Squat');
+
+      final editedSets = await db.query(
+        'routine_sets',
+        where: 'routine_exercise_id = ?',
+        whereArgs: [editedExs.first['id']],
+      );
+      expect(editedSets.length, 1);
+      expect(editedSets.first['weight_kg'], 100.0);
+
+      final other =
+          routines.where((r) => r['uuid'] == 'remote-uuid-20').toList();
+      expect(other.length, 1);
+      expect(other.first['name'], 'Upper Body');
+      expect(other.first['is_synced'], 1);
+    },
+  );
+
+  test(
+    'deleteRoutine targets Supabase by uuid instead of local SQLite id',
+    () async {
+      final localId = await db.insert('routines', {
+        'id': 21,
+        'uuid': 'local-routine-uuid',
+        'name': 'Offline Routine',
+        'created_at': 2000,
+        'is_synced': 0,
+      });
+
+      final remoteDeleteCalls = <(String, Object)>[];
+      await RoutineDao().deleteRoutine(
+        localId,
+        dbOverride: db,
+        deleteRemoteWhere: (column, value) async {
+          remoteDeleteCalls.add((column, value));
+        },
+      );
+
+      expect(remoteDeleteCalls, [('uuid', 'local-routine-uuid')]);
+      final remaining = await db.query('routines');
+      expect(remaining, isEmpty);
+    },
+  );
+}

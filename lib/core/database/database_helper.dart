@@ -53,9 +53,13 @@ class DatabaseHelper {
     return join(await getDatabasesPath(), 'weightlifting.db');
   }
 
-  static Future<Database> _open() async {
+  @visibleForTesting
+  static Future<Database> openInMemoryForTest() =>
+      _open(pathOverride: inMemoryDatabasePath);
+
+  static Future<Database> _open({String? pathOverride}) async {
     return openDatabase(
-      await _dbPath(),
+      pathOverride ?? await _dbPath(),
       version: 10,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
@@ -353,28 +357,35 @@ class DatabaseHelper {
     }
   }
 
-  static Future<void> clearAndPopulateCache() async {
-    final supabase = Supabase.instance.client;
-    final user = supabase.auth.currentUser;
-    if (user == null) return;
+  static Future<void> clearAndPopulateCache({
+    @visibleForTesting Database? dbOverride,
+    @visibleForTesting Future<void> Function()? syncUnsyncedRoutines,
+    @visibleForTesting Future<List<dynamic>> Function()? fetchRemoteData,
+  }) async {
+    final useOverrides =
+        dbOverride != null || syncUnsyncedRoutines != null || fetchRemoteData != null;
+    final supabase = useOverrides ? null : Supabase.instance.client;
+    final user = supabase?.auth.currentUser;
+    if (!useOverrides && user == null) return;
 
     // 0. Push any unsynced local routines up to Supabase before refreshing cache
     try {
-      await RoutineDao().syncUnsyncedRoutines();
+      await (syncUnsyncedRoutines ?? RoutineDao().syncUnsyncedRoutines)();
     } catch (_) {}
 
     // 1. Fetch all remote data from Supabase in parallel
-    final results = await Future.wait<dynamic>([
-      supabase.from('sessions').select().eq('user_id', user.id),
-      supabase.from('exercises').select().eq('user_id', user.id),
-      supabase.from('sets').select().eq('user_id', user.id),
-      supabase.from('exercise_configs').select().eq('user_id', user.id),
-      supabase.from('profiles').select().eq('id', user.id).maybeSingle(),
-      supabase.from('weight_logs').select().eq('user_id', user.id),
-      supabase.from('routines').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
-      supabase.from('routine_exercises').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
-      supabase.from('routine_sets').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
-    ]);
+    final results = await (fetchRemoteData ??
+        () => Future.wait<dynamic>([
+              supabase!.from('sessions').select().eq('user_id', user!.id),
+              supabase.from('exercises').select().eq('user_id', user.id),
+              supabase.from('sets').select().eq('user_id', user.id),
+              supabase.from('exercise_configs').select().eq('user_id', user.id),
+              supabase.from('profiles').select().eq('id', user.id).maybeSingle(),
+              supabase.from('weight_logs').select().eq('user_id', user.id),
+              supabase.from('routines').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
+              supabase.from('routine_exercises').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
+              supabase.from('routine_sets').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
+            ]))();
 
     final remoteSessions = results[0] as List;
     final remoteExercises = results[1] as List;
@@ -387,8 +398,46 @@ class DatabaseHelper {
     final remoteRoutineSets = results[8] as List;
 
     // 2. Clear and batch insert into local SQLite in a single transaction
-    final db = await database;
+    final db = dbOverride ?? await database;
     await db.transaction((txn) async {
+      // Snapshot any unsynced local routines (is_synced = 0) before clearing
+      final preservedRoutines = <Map<String, dynamic>>[];
+      final unsyncedUuids = <String>{};
+      final unsyncedNullUuidIds = <int>{};
+      if (remoteRoutines.isNotEmpty) {
+        final unsyncedRows = await txn.query(
+          'routines',
+          where: 'is_synced = 0',
+          orderBy: 'created_at ASC',
+        );
+        for (final r in unsyncedRows) {
+          final localId = r['id'] as int;
+          final uuid = r['uuid'] as String?;
+          if (uuid != null) {
+            unsyncedUuids.add(uuid);
+          } else {
+            unsyncedNullUuidIds.add(localId);
+          }
+          final exRows = await txn.query(
+            'routine_exercises',
+            where: 'routine_id = ?',
+            whereArgs: [localId],
+            orderBy: 'order_index ASC',
+          );
+          final exercises = <Map<String, dynamic>>[];
+          for (final ex in exRows) {
+            final setRows = await txn.query(
+              'routine_sets',
+              where: 'routine_exercise_id = ?',
+              whereArgs: [ex['id']],
+              orderBy: 'set_number ASC',
+            );
+            exercises.add({'row': ex, 'sets': setRows});
+          }
+          preservedRoutines.add({'row': r, 'exercises': exercises});
+        }
+      }
+
       final batch = txn.batch();
 
       // Clear existing local tables
@@ -456,35 +505,53 @@ class DatabaseHelper {
         });
       }
 
+      final insertedRemoteRoutineIds = <int>{};
+
       if (remoteRoutines.isNotEmpty) {
         batch.delete('routine_sets');
         batch.delete('routine_exercises');
         batch.delete('routines');
 
+        final insertedRemoteExerciseIds = <int>{};
+
         for (final r in remoteRoutines) {
+          final remoteId = r['id'] as int;
+          final remoteUuid = r['uuid'] as String?;
+          final overriddenLocally = remoteUuid != null
+              ? unsyncedUuids.contains(remoteUuid)
+              : unsyncedNullUuidIds.contains(remoteId);
+          if (overriddenLocally) continue;
+
+          insertedRemoteRoutineIds.add(remoteId);
           batch.insert('routines', {
-            'id': r['id'] as int,
-            'uuid': r['uuid'] as String?,
+            'id': remoteId,
+            'uuid': remoteUuid,
             'name': r['name'] as String,
             'created_at': r['created_at'] as int,
             'is_synced': 1,
           });
         }
         for (final re in remoteRoutineExercises) {
+          final routineId = re['routine_id'] as int;
+          if (!insertedRemoteRoutineIds.contains(routineId)) continue;
+          final remoteExId = re['id'] as int;
+          insertedRemoteExerciseIds.add(remoteExId);
           batch.insert('routine_exercises', {
-            'id': re['id'] as int,
+            'id': remoteExId,
             'uuid': re['uuid'] as String?,
-            'routine_id': re['routine_id'] as int,
+            'routine_id': routineId,
             'name': re['name'] as String,
             'order_index': re['order_index'] as int,
             'is_synced': 1,
           });
         }
         for (final rs in remoteRoutineSets) {
+          final exId = rs['routine_exercise_id'] as int;
+          if (!insertedRemoteExerciseIds.contains(exId)) continue;
           batch.insert('routine_sets', {
             'id': rs['id'] as int,
             'uuid': rs['uuid'] as String?,
-            'routine_exercise_id': rs['routine_exercise_id'] as int,
+            'routine_exercise_id': exId,
             'set_number': rs['set_number'] as int,
             'weight_kg': (rs['weight_kg'] as num).toDouble(),
             'reps': rs['reps'] as int,
@@ -495,6 +562,42 @@ class DatabaseHelper {
       }
 
       await batch.commit(noResult: true);
+
+      // Re-insert preserved unsynced routines, keeping original ID when non-colliding
+      for (final entry in preservedRoutines) {
+        final r = entry['row'] as Map<String, dynamic>;
+        final originalId = r['id'] as int;
+        final newRoutineId = await txn.insert('routines', {
+          if (!insertedRemoteRoutineIds.contains(originalId)) 'id': originalId,
+          'uuid': r['uuid'],
+          'name': r['name'],
+          'created_at': r['created_at'],
+          'is_synced': 0,
+        });
+        final exercises = entry['exercises'] as List<Map<String, dynamic>>;
+        for (final exEntry in exercises) {
+          final ex = exEntry['row'] as Map<String, dynamic>;
+          final newExId = await txn.insert('routine_exercises', {
+            'uuid': ex['uuid'],
+            'routine_id': newRoutineId,
+            'name': ex['name'],
+            'order_index': ex['order_index'],
+            'is_synced': 0,
+          });
+          final sets = exEntry['sets'] as List<Map<String, dynamic>>;
+          for (final s in sets) {
+            await txn.insert('routine_sets', {
+              'uuid': s['uuid'],
+              'routine_exercise_id': newExId,
+              'set_number': s['set_number'],
+              'weight_kg': s['weight_kg'],
+              'reps': s['reps'],
+              'is_warmup': s['is_warmup'],
+              'is_synced': 0,
+            });
+          }
+        }
+      }
     });
   }
 }
