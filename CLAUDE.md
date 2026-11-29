@@ -4,49 +4,60 @@ Guidance for Claude when working in this repository.
 
 ## Project
 
-**LIFT** (`weightlifting_tracker`) — a Flutter app for logging and tracking weightlifting workouts. Thai-language UI (bottom nav: หน้าหลัก / ประวัติ / สถิติ — Home / History / Stats). Dark theme with a lime-green accent.
+**LIFT** (`weightlifting_tracker`) — a Flutter app for logging and tracking weightlifting workouts, routines, progress stats, and AI coaching. Bilingual Thai/English UI (Thai default via `translation_provider.dart`). 5-tab bottom nav (`หน้าหลัก` / `ตาราง` / `สถิติ` / `โค้ช` / `ฉัน` — Home / Routines / Stats / Coach / Profile). True OLED dark theme with Athletic Volt lime-green accent (`#CCFF00`).
 
 ## Stack
 
 - Flutter / Dart, SDK `^3.9.2`
 - State management: `flutter_riverpod` (StateNotifier-per-feature pattern)
-- Routing: `go_router`
-- Local persistence: `sqflite` (native) / `sqflite_common_ffi_web` (web) via a shared `db_factory.dart` abstraction
+- Navigation: 5-tab `IndexedStack` driven by `activeTabProvider` in `app.dart` (no `go_router`)
+- Local persistence: `sqflite` (mobile) / `sqflite_common_ffi` (desktop) / `sqflite_common_ffi_web` (web) via `db_factory.dart` (schema v10)
+- Cloud & AI: `supabase_flutter` (Auth, client Realtime subscription via `cacheInitProvider`, `supabase/schema.sql`, `supabase/functions/ai-coach`)
 - Charts: `fl_chart`
-- Fonts: `google_fonts` (Space Grotesk for display, Inter for body)
-- Prefs: `shared_preferences`
-- Hosting: Firebase Hosting (`firebase.json` → `build/web`)
+- Fonts: `google_fonts` (Space Grotesk for display, Inter for body, Barlow Condensed for nav labels)
+- Prefs: `shared_preferences` (weight unit `kg`/`lbs`, language `th`/`en`)
+- Other UI/device packages: `flutter_markdown`, `flutter_local_notifications`, `live_activities`, `qr_flutter`, `mobile_scanner`, `image_picker` / `image_picker_for_web`
+- Hosting: Firebase Hosting (`firebase.json` → `build/web`, with COOP/COEP headers for web SQLite)
 - Lints: `flutter_lints` (see `analysis_options.yaml`)
 
 ## Architecture
 
-Feature-first layout under `lib/`:
+Feature-first layout under `lib/`, plus Supabase backend in `supabase/`:
 
 ```
 lib/
-  main.dart          entry point
-  app.dart            MaterialApp, theme, bottom-nav shell
+  main.dart          entry point (Supabase init, DB factory, prefs)
+  app.dart           MaterialApp, OLED dark theme, auth/cache gate, 5-tab nav shell
   core/
-    database/         DAOs + sqflite setup (database_helper, *_dao.dart)
-    models/            plain Dart data classes (exercise, session, workout_set, exercise_config)
-    providers/         cross-feature Riverpod providers (e.g. unit_provider)
-    widgets/            shared widgets (e.g. plate_stack)
+    constants/       preset exercises
+    database/        DAOs + sqflite setup (database_helper, db_factory*, *_dao.dart)
+    models/          plain Dart data classes (session, workout_set, exercise, routine*, profile, weight_log)
+    providers/       cross-feature Riverpod providers (cache, tab, theme, translation, unit)
+    services/        background_timer_service
+    theme/           app_colors.dart design tokens
+    utils/           exercise search & image helpers
   features/
-    home/               active/today view
-    workout/            active workout logging (sets, exercises, rest timer)
-    history/            past sessions list + detail
-    stats/              charts and aggregates
+    home/            active/today overview
+    workout/         active workout logging (sets, exercises, rest timer) & routines
+    history/         past sessions list + detail
+    stats/           charts and aggregates
+    ai_coach/        AI chat screen + provider
+    auth/            login & password reset
+    profile/         profile, onboarding metrics, unit/language settings
+supabase/
+  schema.sql         Postgres schema & RLS migration (routines, ai_chat_messages, custom_exercises)
+  functions/ai-coach/ AI Coach Edge Function
 ```
 
 Each feature folder pairs a `*_provider.dart` (Riverpod StateNotifier + state) with a `*_screen.dart` (UI that reads/writes the provider). Follow this pairing when adding a feature — don't put business logic directly in widgets.
 
-Data flows: DAO (`core/database/*_dao.dart`) → provider → screen. DAOs are the only layer that touches `sqflite` directly.
+Data flows: Supabase (`cacheInitProvider` pulls + listens to Realtime `public` changes) ↔ local SQLite DAOs (`core/database/*_dao.dart`) → provider → screen. DAOs are the only layer that touches `sqflite` directly.
 
 ## Conventions
 
-- UI strings are Thai; keep new user-facing strings consistent with the existing tone unless told otherwise.
-- Dark theme colors are defined once in `app.dart` (`_theme()`) — reuse `Theme.of(context).colorScheme` / `textTheme` in screens rather than hardcoding new colors.
-- New tables/columns go through `database_helper.dart` migrations, not ad hoc SQL in providers.
+- UI supports Thai (default) and English via `core/providers/translation_provider.dart`; add/reuse translation keys or keep Thai tone consistent when adding user-facing strings.
+- OLED dark theme tokens live in `core/theme/app_colors.dart` and `app.dart` (`_theme()`) — reuse `AppColors` and `Theme.of(context).colorScheme` / `textTheme` in screens rather than hardcoding new colors.
+- New local tables/columns go through `database_helper.dart` migrations (and keep `supabase/schema.sql` aligned when synced), not ad hoc SQL in providers.
 
 ## Commands
 
