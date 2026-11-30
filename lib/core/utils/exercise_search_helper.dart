@@ -39,23 +39,25 @@ class ExerciseSearchHelper {
         score = 600 + max(0, 50 - nameLower.length);
       }
       // 4. Token match - All query words exist in exercise name
-      else if (queryWords.every((qw) => nameWords.any((nw) => nw.contains(qw)))) {
+      else if (queryWords.length > 1 &&
+          queryWords.every((qw) => nameWords.any((nw) => nw.contains(qw)))) {
         score = 400 + max(0, 50 - nameLower.length);
       }
-      // 5. General Substring match
-      else if (nameLower.contains(trimmedQuery)) {
-        score = 300;
+      // 5. General Substring match (require at least 2 chars to reduce noise)
+      else if (trimmedQuery.length >= 2 && nameLower.contains(trimmedQuery)) {
+        score = 300 + max(0, 30 - nameLower.length);
       }
-      // 6. Fuzzy matching (Typo tolerance)
-      else if (trimmedQuery.length >= 3) {
+      // 6. Fuzzy matching (Typo tolerance only for 4+ char queries on 3+ char words)
+      else if (trimmedQuery.length >= 4) {
         int minDistance = 999;
         for (final nw in nameWords) {
+          if (nw.length < 3) continue;
           final dist = _levenshteinDistance(trimmedQuery, nw);
           if (dist < minDistance) minDistance = dist;
         }
 
-        // Allow 1 typo for 3-4 char queries, 2 typos for 5+ char queries
-        final maxAllowedTypo = trimmedQuery.length >= 5 ? 2 : 1;
+        // Allow 1 typo for 4-5 char queries, 2 typos for 6+ char queries
+        final maxAllowedTypo = trimmedQuery.length >= 6 ? 2 : 1;
         if (minDistance <= maxAllowedTypo) {
           score = 200 - (minDistance * 50);
         }

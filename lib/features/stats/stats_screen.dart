@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'dart:math' as math;
+import '../../core/constants/preset_exercises.dart';
 import '../../core/database/session_dao.dart';
 import '../../core/providers/unit_provider.dart';
 import '../../core/providers/translation_provider.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/exercise_search_helper.dart';
 import '../history/history_screen.dart';
+import '../workout/add_exercise_dialog.dart';
 import 'stats_provider.dart';
 
 class StatsScreen extends StatelessWidget {
@@ -37,6 +40,16 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
   DateTime _focusedMonth = DateTime(DateTime.now().year, DateTime.now().month);
   String _selectedPeriod = '3M';
   String? _currentExercise;
+  bool _showAllPrs = false;
+  ExerciseCategory? _selectedPrCategory;
+  String _prSearchQuery = '';
+  final _prSearchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _prSearchCtrl.dispose();
+    super.dispose();
+  }
 
   static const _defaultExercises = [
     'Bench Press',
@@ -308,35 +321,23 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                             ),
                           ),
                           const SizedBox(height: 6),
-                          // Fixed-size Exercise Dropdown Selector with PopupMenu (Never jumps!)
-                          PopupMenuButton<String>(
-                            initialValue: selectedEx,
-                            position: PopupMenuPosition.under,
-                            color: AppColors.surfaceElevated,
-                            elevation: 8,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              side: const BorderSide(color: AppColors.border),
-                            ),
-                            onSelected: (newEx) {
-                              setState(() => _currentExercise = newEx);
-                              ref.read(statsProvider.notifier).selectExercise(newEx);
-                            },
-                            itemBuilder: (context) => exercises.map((ex) {
-                              final isCurrent = ex == selectedEx;
-                              return PopupMenuItem<String>(
-                                value: ex,
-                                height: 42,
-                                child: Text(
-                                  ex,
-                                  style: GoogleFonts.sarabun(
-                                    fontSize: 13,
-                                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                                    color: isCurrent ? AppColors.primary : AppColors.textPrimary,
-                                  ),
-                                ),
+                          // Searchable Exercise Selector Sheet (handles 20+ exercises cleanly)
+                          InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () async {
+                              final picked = await showExerciseSelectorSheet(
+                                context,
+                                exercises: exercises,
+                                selectedName: selectedEx,
+                                isThai: lang == AppLanguage.th,
                               );
-                            }).toList(),
+                              if (picked != null && mounted) {
+                                setState(() => _currentExercise = picked);
+                                ref
+                                    .read(statsProvider.notifier)
+                                    .selectExercise(picked);
+                              }
+                            },
                             child: Container(
                               height: 38,
                               constraints: const BoxConstraints(maxWidth: 240),
@@ -365,9 +366,9 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                                     ),
                                   ),
                                   const Icon(
-                                    Icons.keyboard_arrow_down_rounded,
+                                    Icons.search_rounded,
                                     color: AppColors.primary,
-                                    size: 18,
+                                    size: 16,
                                   ),
                                 ],
                               ),
@@ -411,6 +412,17 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
             ),
           ),
 
+          // ── Expandable Calendar / Workout Activity Map (Promoted above long PR list) ──
+          _CalendarCard(
+            workoutDates: state.workoutDates,
+            focusedMonth: _focusedMonth,
+            onMonthChanged: (m) => setState(() => _focusedMonth = m),
+            onDayTap: (dateStr, isWorked) =>
+                _showDaySheet(context, dateStr, isWorked),
+            lang: lang,
+          ),
+          const SizedBox(height: 20),
+
           // ── Muscle Group Balance Card ──────────────────────────────────────
           if (state.exercisePrs.isNotEmpty) ...[
             _MuscleBalanceCard(exercisePrs: state.exercisePrs, lang: lang),
@@ -419,32 +431,65 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
 
           // ── Personal PR Records Section ("สถิติส่วนตัว (PR)") ─────────────
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              lang == AppLanguage.th ? 'สถิติส่วนตัว (PR)' : 'PERSONAL RECORDS',
-              style: GoogleFonts.barlowCondensed(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF94A3B8),
-                letterSpacing: 0.8,
-              ),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  lang == AppLanguage.th
+                      ? 'สถิติส่วนตัว (PR · ${state.exercisePrs.length} ท่า)'
+                      : 'PERSONAL RECORDS (${state.exercisePrs.length})',
+                  style: GoogleFonts.barlowCondensed(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF94A3B8),
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                if (state.exercisePrs.length > 5)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _showAllPrs = !_showAllPrs;
+                      if (!_showAllPrs) {
+                        _selectedPrCategory = null;
+                        _prSearchQuery = '';
+                        _prSearchCtrl.clear();
+                      }
+                    }),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      _showAllPrs
+                          ? (lang == AppLanguage.th ? 'ย่อรายการ' : 'Collapse')
+                          : (lang == AppLanguage.th ? 'ดูทั้งหมด' : 'View All'),
+                      style: GoogleFonts.sarabun(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
 
           _buildPersonalPrList(state.exercisePrs, selectedEx, lang, isLbs),
         ],
 
-        const SizedBox(height: 24),
-
-        // ── Expandable Calendar Card ───────────────────────────────────────
-        _CalendarCard(
-          workoutDates: state.workoutDates,
-          focusedMonth: _focusedMonth,
-          onMonthChanged: (m) => setState(() => _focusedMonth = m),
-          onDayTap: (dateStr, isWorked) =>
-              _showDaySheet(context, dateStr, isWorked),
-          lang: lang,
-        ),
+        if (!hasExercises) ...[
+          const SizedBox(height: 4),
+          _CalendarCard(
+            workoutDates: state.workoutDates,
+            focusedMonth: _focusedMonth,
+            onMonthChanged: (m) => setState(() => _focusedMonth = m),
+            onDayTap: (dateStr, isWorked) =>
+                _showDaySheet(context, dateStr, isWorked),
+            lang: lang,
+          ),
+        ],
       ],
     );
   }
@@ -633,153 +678,328 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
       );
     }
 
-    final displayPrs =
+    final isTh = lang == AppLanguage.th;
+    final allSorted =
         List<({String name, double prKg, int prReps, int totalSets})>.from(prs);
-    // Keep list order completely stable (sorted by PR weight), do not jump items around
-    displayPrs.sort((a, b) => b.prKg.compareTo(a.prKg));
+    allSorted.sort((a, b) => b.prKg.compareTo(a.prKg));
 
-    final maxPr = displayPrs.map((e) => e.prKg).reduce(math.max);
+    final maxPr = allSorted.map((e) => e.prKg).reduce(math.max);
+
+    // Build available categories for filter chips
+    final availableCats = allSorted
+        .map((e) => classifyExerciseCategory(e.name))
+        .toSet();
+    final orderedCats = ExerciseCategory.values
+        .where(availableCats.contains)
+        .toList();
+
+    // Apply category + search filtering when expanded
+    var filteredPrs = allSorted;
+    if (_showAllPrs && _selectedPrCategory != null) {
+      filteredPrs = filteredPrs
+          .where((e) => classifyExerciseCategory(e.name) == _selectedPrCategory)
+          .toList();
+    }
+    if (_showAllPrs && _prSearchQuery.trim().isNotEmpty) {
+      final matchedNames = ExerciseSearchHelper.searchAndRank(
+        query: _prSearchQuery,
+        candidates: filteredPrs.map((e) => e.name).toList(),
+      ).toSet();
+      filteredPrs =
+          filteredPrs.where((e) => matchedNames.contains(e.name)).toList();
+    }
+
+    const initialLimit = 5;
+    final visiblePrs = _showAllPrs
+        ? filteredPrs
+        : filteredPrs.take(initialLimit).toList();
+    final hiddenCount = allSorted.length - visiblePrs.length;
 
     return Column(
-      children: displayPrs.asMap().entries.map((entry) {
-        final i = entry.key;
-        final pr = entry.value;
-        final isSelected = pr.name == selectedEx;
-        final displayW = isLbs ? pr.prKg * kgToLbs : pr.prKg;
-        final pct = maxPr > 0 ? (pr.prKg / maxPr) * 100 : 100.0;
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.primary.withValues(alpha: 0.08)
-                : AppColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected
-                  ? AppColors.primary.withValues(alpha: 0.6)
-                  : AppColors.border,
-              width: isSelected ? 1.5 : 1.0,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Search & Category filter bar when expanded and list is large
+        if (_showAllPrs && allSorted.length > initialLimit) ...[
+          TextField(
+            controller: _prSearchCtrl,
+            decoration: InputDecoration(
+              hintText: isTh
+                  ? 'ค้นหาท่าในสถิติ PR...'
+                  : 'Search exercises in PRs...',
+              prefixIcon: const Icon(
+                Icons.search,
+                size: 18,
+                color: AppColors.textMuted,
+              ),
+              suffixIcon: _prSearchQuery.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(Icons.clear, size: 16),
+                      onPressed: () {
+                        _prSearchCtrl.clear();
+                        setState(() => _prSearchQuery = '');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: AppColors.surface,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
             ),
+            onChanged: (v) => setState(() => _prSearchQuery = v),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
+          if (orderedCats.length > 1) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 32,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  _buildPrFilterChip(
+                    label: isTh ? 'ทั้งหมด' : 'All',
+                    selected: _selectedPrCategory == null,
+                    onTap: () => setState(() => _selectedPrCategory = null),
+                  ),
+                  ...orderedCats.map(
+                    (c) => Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: _buildPrFilterChip(
+                        label: c.label(isTh),
+                        selected: _selectedPrCategory == c,
+                        onTap: () => setState(() => _selectedPrCategory = c),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+        ],
+
+        if (visiblePrs.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              isTh ? 'ไม่พบท่าที่ค้นหา' : 'No matching exercises',
+              style: GoogleFonts.sarabun(
+                fontSize: 13,
+                color: AppColors.textMuted,
+              ),
+            ),
+          )
+        else
+          ...visiblePrs.asMap().entries.map((entry) {
+            final pr = entry.value;
+            final rankIdx = allSorted.indexOf(pr);
+            final isSelected = pr.name == selectedEx;
+            final displayW = isLbs ? pr.prKg * kgToLbs : pr.prKg;
+            final pct = maxPr > 0 ? (pr.prKg / maxPr) * 100 : 100.0;
+            final cat = classifyExerciseCategory(pr.name);
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  setState(() => _currentExercise = pr.name);
+                  ref.read(statsProvider.notifier).selectExercise(pr.name);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? AppColors.primary.withValues(alpha: 0.08)
+                        : AppColors.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected
+                          ? AppColors.primary.withValues(alpha: 0.6)
+                          : AppColors.border,
+                      width: isSelected ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
                         children: [
-                          Text(
-                            '#${i + 1} ',
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textMuted,
+                          SizedBox(
+                            width: 28,
+                            child: Text(
+                              '#${rankIdx + 1}',
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.textMuted,
+                              ),
                             ),
                           ),
-                          Text(
-                            pr.name,
-                            style: GoogleFonts.barlowCondensed(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  pr.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.barlowCondensed(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  '${cat != ExerciseCategory.other ? '${cat.label(isTh)} · ' : ''}${pr.totalSets} ${isTh ? 'เซ็ต' : 'sets'}',
+                                  style: GoogleFonts.sarabun(
+                                    fontSize: 11,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              RichText(
+                                text: TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: fmtNum(displayW),
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: ' $unit',
+                                      style: GoogleFonts.sarabun(
+                                        fontSize: 10,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '× ${pr.prReps} reps',
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 10,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Stack(
+                        children: [
+                          Container(
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          FractionallySizedBox(
+                            widthFactor: (pct / 100).clamp(0.0, 1.0),
+                            child: Container(
+                              height: 3,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    AppColors.primaryVariant,
+                                    AppColors.primary,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        lang == AppLanguage.th
-                            ? '${pr.totalSets} เซ็ตทั้งหมด'
-                            : '${pr.totalSets} total sets',
-                        style: GoogleFonts.sarabun(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
                     ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: fmtNum(displayW),
-                              style: GoogleFonts.jetBrainsMono(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' $unit',
-                              style: GoogleFonts.sarabun(
-                                fontSize: 11,
-                                color: AppColors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '× ${pr.prReps} reps',
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 11,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // Gradient progress bar
-              Stack(
-                children: [
-                  Container(
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor: (pct / 100).clamp(0.0, 1.0),
-                    child: Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.primaryVariant, AppColors.primary],
-                        ),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '${pct.toStringAsFixed(0)}%',
-                  style: GoogleFonts.jetBrainsMono(
-                    fontSize: 10,
-                    color: const Color(0xFF94A3B8),
                   ),
                 ),
               ),
-            ],
+            );
+          }),
+
+        if (!_showAllPrs && hiddenCount > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: OutlinedButton.icon(
+              onPressed: () => setState(() => _showAllPrs = true),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                side: const BorderSide(color: AppColors.border),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              icon: const Icon(Icons.expand_more_rounded, size: 18),
+              label: Text(
+                isTh
+                    ? 'ดูสถิติ PR เพิ่มเติมอีก $hiddenCount ท่า'
+                    : 'Show $hiddenCount more exercises',
+                style: GoogleFonts.sarabun(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
           ),
-        );
-      }).toList(),
+      ],
+    );
+  }
+
+  Widget _buildPrFilterChip({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: selected ? Colors.transparent : AppColors.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.sarabun(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.onPrimary : AppColors.textSecondary,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1775,36 +1995,19 @@ class _MuscleBalanceCard extends StatelessWidget {
   });
 
   String _classify(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('squat') ||
-        n.contains('leg') ||
-        n.contains('lunge') ||
-        n.contains('calf') ||
-        n.contains('rdl') ||
-        n.contains('hip') ||
-        n.contains('glute')) {
-      return 'LEGS';
+    switch (classifyExerciseCategory(name)) {
+      case ExerciseCategory.legs:
+        return 'LEGS';
+      case ExerciseCategory.back:
+        return 'PULL';
+      case ExerciseCategory.chest:
+      case ExerciseCategory.shoulders:
+        return 'PUSH';
+      case ExerciseCategory.arms:
+      case ExerciseCategory.core:
+      case ExerciseCategory.other:
+        return 'ARMS / CORE';
     }
-    if (n.contains('row') ||
-        n.contains('pull') ||
-        n.contains('lat') ||
-        n.contains('deadlift') ||
-        n.contains('face') ||
-        n.contains('rear delt') ||
-        n.contains('shrug')) {
-      return 'PULL';
-    }
-    if (n.contains('bench') ||
-        n.contains('chest') ||
-        n.contains('pec') ||
-        n.contains('fly') ||
-        n.contains('dip') ||
-        n.contains('press') ||
-        n.contains('lateral raise') ||
-        n.contains('shoulder')) {
-      return 'PUSH';
-    }
-    return 'ARMS / CORE';
   }
 
   @override

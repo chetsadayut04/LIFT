@@ -708,33 +708,64 @@ class RoutinesScreen extends ConsumerWidget {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: details.exercises.map((ex) {
-                          return Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceElevated,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: AppColors.border,
-                                width: 1,
-                              ),
-                            ),
-                            child: Text(
-                              '${ex.exercise.name} (${ex.sets.length}${lang == AppLanguage.th ? 'เซ็ต' : 's'})',
-                              style: GoogleFonts.sarabun(
-                                fontSize: 12,
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          );
-                        }).toList(),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 112),
+                        child: SingleChildScrollView(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              ...details.exercises.take(8).map((ex) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceElevated,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: AppColors.border,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${ex.exercise.name} (${ex.sets.length}${lang == AppLanguage.th ? 'เซ็ต' : 's'})',
+                                    style: GoogleFonts.sarabun(
+                                      fontSize: 12,
+                                      color: AppColors.textPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                );
+                              }),
+                              if (details.exercises.length > 8)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    '+${details.exercises.length - 8} ${lang == AppLanguage.th ? 'ท่าเพิ่มเติม' : 'more'}',
+                                    style: GoogleFonts.sarabun(
+                                      fontSize: 12,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -1106,7 +1137,11 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
 
   Future<void> _addExercise() async {
     if (_isSaving) return;
-    final name = await showAddExerciseSheet(context);
+    final existingNames = _exercises.map((e) => e['name'] as String).toSet();
+    final name = await showAddExerciseSheet(
+      context,
+      existingNames: existingNames,
+    );
     if (name != null && name.trim().isNotEmpty) {
       final cleanName = name.trim();
       final isDuplicate = _exercises.any(

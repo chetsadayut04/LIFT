@@ -991,21 +991,29 @@ class _VolumeSummaryRow extends ConsumerWidget {
 
 // ─── Exercise List ────────────────────────────────────────────────────────────
 
-class _ExerciseList extends ConsumerWidget {
+class _ExerciseList extends ConsumerStatefulWidget {
   final HomeState state;
   final bool isLbs;
   const _ExerciseList({required this.state, required this.isLbs});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ExerciseList> createState() => _ExerciseListState();
+}
+
+class _ExerciseListState extends ConsumerState<_ExerciseList> {
+  bool _showAll = false;
+
+  @override
+  Widget build(BuildContext context) {
     final lang = ref.watch(languageProvider);
     final textPrimary =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
     final textMuted =
         Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
 
-    final exercises = state.todayExercises;
-    final hasWorkout = state.hasSessionToday || state.isFinishedToday;
+    final exercises = widget.state.todayExercises;
+    final hasWorkout =
+        widget.state.hasSessionToday || widget.state.isFinishedToday;
 
     if (!hasWorkout) {
       return Center(
@@ -1018,7 +1026,7 @@ class _ExerciseList extends ConsumerWidget {
     if (exercises.isEmpty) {
       return Center(
         child: Text(
-          state.isFinishedToday
+          widget.state.isFinishedToday
               ? (lang == AppLanguage.th ? 'เสร็จสิ้น' : 'Finished')
               : lang.tr('home_warming_up'),
           style: TextStyle(fontSize: 13, color: textMuted),
@@ -1029,18 +1037,51 @@ class _ExerciseList extends ConsumerWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final accent = theme.colorScheme.primary;
+    const initialCap = 4;
+    final hasOverflow = exercises.length > initialCap;
+    final visibleExercises = _showAll
+        ? exercises
+        : exercises.take(initialCap).toList();
+    final hiddenCount = exercises.length - visibleExercises.length;
 
     return ListView.separated(
       padding: EdgeInsets.zero,
-      itemCount: exercises.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemCount: visibleExercises.length + (hasOverflow ? 1 : 0),
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
-        final ex = exercises[i];
-        final w = isLbs ? ex.avgWeight * kgToLbs : ex.avgWeight;
-        final unit = isLbs ? 'lbs' : 'kg';
+        if (hasOverflow && i == visibleExercises.length) {
+          return TextButton.icon(
+            onPressed: () => setState(() => _showAll = !_showAll),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              minimumSize: const Size(0, 34),
+            ),
+            icon: Icon(
+              _showAll ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 18,
+              color: accent,
+            ),
+            label: Text(
+              _showAll
+                  ? (lang == AppLanguage.th ? 'ย่อรายการ' : 'Show less')
+                  : (lang == AppLanguage.th
+                      ? 'ดูเพิ่มเติมอีก $hiddenCount ท่า'
+                      : 'Show $hiddenCount more'),
+              style: GoogleFonts.sarabun(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          );
+        }
+
+        final ex = visibleExercises[i];
+        final w = widget.isLbs ? ex.avgWeight * kgToLbs : ex.avgWeight;
+        final unit = widget.isLbs ? 'lbs' : 'kg';
 
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: isDark ? AppColors.surface : const Color(0xFFF1F5F0),
             borderRadius: BorderRadius.circular(12),
@@ -1056,19 +1097,19 @@ class _ExerciseList extends ConsumerWidget {
                     Text(
                       ex.name,
                       style: GoogleFonts.sarabun(
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: textPrimary,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Row(
                       children: [
                         Text(
                           '${fmtNum(w)} $unit',
                           style: GoogleFonts.jetBrainsMono(
-                            fontSize: 12,
+                            fontSize: 11,
                             color: textMuted,
                           ),
                         ),
@@ -1098,9 +1139,11 @@ class _ExerciseList extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 16),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              const SizedBox(width: 12),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
                   Text(
                     '${ex.setCount}',
@@ -1110,6 +1153,7 @@ class _ExerciseList extends ConsumerWidget {
                       color: accent,
                     ),
                   ),
+                  const SizedBox(width: 4),
                   Text(
                     lang == AppLanguage.th ? 'เซ็ต' : 'sets',
                     style: GoogleFonts.sarabun(fontSize: 11, color: textMuted),

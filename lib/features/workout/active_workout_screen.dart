@@ -11,9 +11,42 @@ import 'add_set_form.dart';
 import 'rest_timer_provider.dart';
 import 'rest_timer_widget.dart';
 
-class ActiveWorkoutScreen extends ConsumerWidget {
+class ActiveWorkoutScreen extends ConsumerStatefulWidget {
   final bool readOnly;
   const ActiveWorkoutScreen({super.key, this.readOnly = false});
+
+  @override
+  ConsumerState<ActiveWorkoutScreen> createState() =>
+      _ActiveWorkoutScreenState();
+}
+
+class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
+  final Set<int> _collapsedIds = {};
+
+  bool get readOnly => widget.readOnly;
+
+  void _toggleCollapse(int exerciseId) {
+    setState(() {
+      if (!_collapsedIds.remove(exerciseId)) {
+        _collapsedIds.add(exerciseId);
+      }
+    });
+  }
+
+  void _toggleCollapseAll(List<ExerciseWithSets> exercises) {
+    final ids = exercises
+        .map((e) => e.exercise.id)
+        .whereType<int>()
+        .toSet();
+    final allCollapsed = ids.isNotEmpty && ids.every(_collapsedIds.contains);
+    setState(() {
+      if (allCollapsed) {
+        _collapsedIds.clear();
+      } else {
+        _collapsedIds.addAll(ids);
+      }
+    });
+  }
 
   Future<void> _showRestTimer(
     BuildContext context,
@@ -40,7 +73,15 @@ class ActiveWorkoutScreen extends ConsumerWidget {
   }
 
   Future<void> _addExercise(BuildContext context, WidgetRef ref) async {
-    final name = await showAddExerciseSheet(context);
+    final existingNames = ref
+        .read(activeWorkoutProvider)
+        .exercises
+        .map((e) => e.exercise.name)
+        .toSet();
+    final name = await showAddExerciseSheet(
+      context,
+      existingNames: existingNames,
+    );
     if (name != null && context.mounted) {
       final cleanName = name.trim();
       final currentExercises = ref.read(activeWorkoutProvider).exercises;
@@ -130,7 +171,7 @@ class ActiveWorkoutScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = ref.watch(activeWorkoutProvider);
     final lang = ref.watch(languageProvider);
 
@@ -205,6 +246,29 @@ class ActiveWorkoutScreen extends ConsumerWidget {
                 ),
               ),
         actions: [
+          if (state.exercises.length > 1) ...[
+            Builder(
+              builder: (_) {
+                final ids = state.exercises
+                    .map((e) => e.exercise.id)
+                    .whereType<int>()
+                    .toSet();
+                final allCollapsed =
+                    ids.isNotEmpty && ids.every(_collapsedIds.contains);
+                return IconButton(
+                  icon: Icon(
+                    allCollapsed
+                        ? Icons.unfold_more_rounded
+                        : Icons.unfold_less_rounded,
+                  ),
+                  tooltip: allCollapsed
+                      ? (lang == AppLanguage.th ? 'กางทั้งหมด' : 'Expand All')
+                      : (lang == AppLanguage.th ? 'พับทั้งหมด' : 'Collapse All'),
+                  onPressed: () => _toggleCollapseAll(state.exercises),
+                );
+              },
+            ),
+          ],
           if (!readOnly)
             IconButton(
               icon: const Icon(Icons.timer_outlined),
@@ -280,13 +344,20 @@ class ActiveWorkoutScreen extends ConsumerWidget {
                     itemCount: state.exercises.length,
                     itemBuilder: (_, i) {
                 final ex = state.exercises[i];
+                final exId = ex.exercise.id;
+                final isCollapsed =
+                    exId != null && _collapsedIds.contains(exId);
                 return Padding(
-                  key: ValueKey(ex.exercise.id),
-                  padding: const EdgeInsets.only(bottom: 12),
+                  key: ValueKey(exId),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: _ExerciseCard(
                     exerciseWithSets: ex,
                     readOnly: readOnly,
                     index: i,
+                    isCollapsed: isCollapsed,
+                    onToggleCollapse: exId != null
+                        ? () => _toggleCollapse(exId)
+                        : () {},
                     onAddSet: (weight, reps, isWarmup) => runSafe(
                       () => ref
                           .read(activeWorkoutProvider.notifier)
@@ -342,6 +413,8 @@ class _ExerciseCard extends ConsumerWidget {
   final ExerciseWithSets exerciseWithSets;
   final bool readOnly;
   final int index;
+  final bool isCollapsed;
+  final VoidCallback onToggleCollapse;
   final void Function(double weight, int reps, bool isWarmup) onAddSet;
   final void Function(int setId) onDeleteSet;
   final VoidCallback onDeleteExercise;
@@ -353,6 +426,8 @@ class _ExerciseCard extends ConsumerWidget {
     required this.exerciseWithSets,
     this.readOnly = false,
     required this.index,
+    required this.isCollapsed,
+    required this.onToggleCollapse,
     required this.onAddSet,
     required this.onDeleteSet,
     required this.onDeleteExercise,
@@ -387,11 +462,14 @@ class _ExerciseCard extends ConsumerWidget {
             Container(width: 3, color: accent),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: isCollapsed ? 12 : 16,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Exercise header
+                    // Exercise header (tap title area to collapse/expand)
                     Row(
                       children: [
                         if (!readOnly)
@@ -407,15 +485,56 @@ class _ExerciseCard extends ConsumerWidget {
                             ),
                           ),
                         Expanded(
-                          child: Text(
-                            ex.name,
-                            style: GoogleFonts.spaceGrotesk(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                              color: textPrimary,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: onToggleCollapse,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  ex.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.spaceGrotesk(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.2,
+                                    color: textPrimary,
+                                  ),
+                                ),
+                                if (isCollapsed)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      sets.isEmpty
+                                          ? (lang == AppLanguage.th
+                                              ? 'ยังไม่มีเซ็ต · แตะเพื่อกาง'
+                                              : 'No sets · Tap to expand')
+                                          : '${sets.length} ${lang == AppLanguage.th ? 'เซ็ต' : 'sets'}${prKg != null ? ' · PR ${(isLbs ? prKg * kgToLbs : prKg).toStringAsFixed(1)} $unit' : ''}',
+                                      style: GoogleFonts.sarabun(
+                                        fontSize: 11,
+                                        color: textMuted,
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            isCollapsed
+                                ? Icons.keyboard_arrow_down_rounded
+                                : Icons.keyboard_arrow_up_rounded,
+                            size: 20,
+                            color: textMuted,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          onPressed: onToggleCollapse,
                         ),
                         if (!readOnly)
                           PopupMenuButton<String>(
@@ -510,7 +629,8 @@ class _ExerciseCard extends ConsumerWidget {
                       ],
                     ),
 
-                    // Sets table
+                    // Sets table & add-set form (hidden when collapsed)
+                    if (!isCollapsed) ...[
                     if (sets.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       const Divider(),
@@ -810,6 +930,7 @@ class _ExerciseCard extends ConsumerWidget {
                         repMin: exerciseWithSets.repMin,
                         repMax: exerciseWithSets.repMax,
                       ),
+                    ],
                   ],
                 ),
               ),
