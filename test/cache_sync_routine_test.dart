@@ -275,4 +275,60 @@ void main() {
       expect(remaining, isEmpty);
     },
   );
+
+  test(
+    'preserves reordered routine exercise order_index without duplicates on sync',
+    () async {
+      await DatabaseHelper.clearAndPopulateCache(
+        dbOverride: db,
+        syncUnsyncedRoutines: () async {},
+        fetchRemoteData: () async => remotePayload(
+          routines: [
+            {
+              'id': 30,
+              'uuid': 'reordered-routine-uuid',
+              'name': 'Push Day',
+              'created_at': 3000,
+            },
+          ],
+          routineExercises: [
+            {
+              'id': 301,
+              'uuid': 'ex-301',
+              'routine_id': 30,
+              'name': 'Tricep Pushdown',
+              'order_index': 2,
+            },
+            {
+              'id': 302,
+              'uuid': 'ex-302',
+              'routine_id': 30,
+              'name': 'Incline Dumbbell Press',
+              'order_index': 0,
+            },
+            {
+              'id': 303,
+              'uuid': 'ex-303',
+              'routine_id': 30,
+              'name': 'Lateral Raise',
+              'order_index': 1,
+            },
+          ],
+          routineSets: [],
+        ),
+      );
+
+      final ordered = await db.query(
+        'routine_exercises',
+        where: 'routine_id = ?',
+        whereArgs: [30],
+        orderBy: 'order_index ASC',
+      );
+      expect(
+        ordered.map((e) => e['name']).toList(),
+        ['Incline Dumbbell Press', 'Lateral Raise', 'Tricep Pushdown'],
+      );
+      expect(RoutineDao.isMutatingRoutine, isFalse);
+    },
+  );
 }

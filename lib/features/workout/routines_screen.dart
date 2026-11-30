@@ -1047,6 +1047,10 @@ class _CreateRoutineScreen extends ConsumerStatefulWidget {
 class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
   late final TextEditingController _nameCtrl;
   final List<Map<String, dynamic>> _exercises = [];
+  int _nextKey = 0;
+  bool _isSaving = false;
+
+  String _genKey() => 'routine_ex_${_nextKey++}';
 
   @override
   void initState() {
@@ -1056,8 +1060,17 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
       _nameCtrl = TextEditingController(text: editItem.routine.name);
       for (final ex in editItem.exercises) {
         _exercises.add({
+          '_key': _genKey(),
           'name': ex.exercise.name,
-          'sets': <Map<String, dynamic>>[],
+          'sets': ex.sets
+              .map(
+                (s) => {
+                  'weight_kg': s.weightKg,
+                  'reps': s.reps,
+                  'is_warmup': s.isWarmup,
+                },
+              )
+              .toList(),
         });
       }
     } else {
@@ -1071,12 +1084,33 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
     super.dispose();
   }
 
+  int get _duplicateCount {
+    final seen = <String>{};
+    int dupes = 0;
+    for (final ex in _exercises) {
+      final norm = (ex['name'] as String).trim().toLowerCase();
+      if (!seen.add(norm)) dupes++;
+    }
+    return dupes;
+  }
+
+  void _removeDuplicateExercises() {
+    final seen = <String>{};
+    setState(() {
+      _exercises.retainWhere((ex) {
+        final norm = (ex['name'] as String).trim().toLowerCase();
+        return seen.add(norm);
+      });
+    });
+  }
+
   Future<void> _addExercise() async {
+    if (_isSaving) return;
     final name = await showAddExerciseSheet(context);
     if (name != null && name.trim().isNotEmpty) {
       final cleanName = name.trim();
       final isDuplicate = _exercises.any(
-        (e) => (e['name'] as String).toLowerCase() == cleanName.toLowerCase(),
+        (e) => (e['name'] as String).trim().toLowerCase() == cleanName.toLowerCase(),
       );
       if (isDuplicate) {
         if (mounted) {
@@ -1099,18 +1133,43 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
         return;
       }
       setState(() {
-        _exercises.add({'name': cleanName, 'sets': <Map<String, dynamic>>[]});
+        _exercises.add({
+          '_key': _genKey(),
+          'name': cleanName,
+          'sets': <Map<String, dynamic>>[],
+        });
       });
     }
   }
 
   void _removeExercise(int index) {
+    if (_isSaving) return;
     setState(() {
       _exercises.removeAt(index);
     });
   }
 
+  void _reorderExercises(int oldIndex, int newIndex) {
+    if (_isSaving) return;
+    setState(() {
+      if (newIndex > oldIndex) newIndex--;
+      final item = _exercises.removeAt(oldIndex);
+      _exercises.insert(newIndex, item);
+    });
+  }
+
+  void _moveExercise(int index, int delta) {
+    if (_isSaving) return;
+    final target = index + delta;
+    if (target < 0 || target >= _exercises.length) return;
+    setState(() {
+      final item = _exercises.removeAt(index);
+      _exercises.insert(target, item);
+    });
+  }
+
   Future<void> _save() async {
+    if (_isSaving) return;
     final name = _nameCtrl.text.trim();
     final lang = ref.read(languageProvider);
     if (name.isEmpty) {
@@ -1140,16 +1199,47 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
       return;
     }
 
-    if (widget.routineToEdit != null) {
-      await ref
-          .read(routineProvider.notifier)
-          .updateRoutine(widget.routineToEdit!.routine.id!, name, _exercises);
-    } else {
-      await ref.read(routineProvider.notifier).addRoutine(name, _exercises);
-    }
+    setState(() => _isSaving = true);
+    try {
+      final payload = _exercises
+          .map(
+            (e) => {
+              'name': (e['name'] as String).trim(),
+              'sets': List<Map<String, dynamic>>.from(
+                e['sets'] as List<dynamic>,
+              ),
+            },
+          )
+          .toList();
 
-    if (mounted) {
-      Navigator.pop(context);
+      if (widget.routineToEdit != null) {
+        await ref
+            .read(routineProvider.notifier)
+            .updateRoutine(widget.routineToEdit!.routine.id!, name, payload);
+      } else {
+        await ref.read(routineProvider.notifier).addRoutine(name, payload);
+      }
+
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              lang == AppLanguage.th
+                  ? 'บันทึกตารางฝึกไม่สำเร็จ: $e'
+                  : 'Failed to save routine: $e',
+            ),
+            backgroundColor: Colors.redAccent,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSaving = false);
+      }
     }
   }
 
@@ -1158,6 +1248,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
     final lang = ref.watch(languageProvider);
     final theme = Theme.of(context);
     final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
+    final dupes = _duplicateCount;
 
     return Scaffold(
       appBar: AppBar(
@@ -1174,139 +1265,304 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: _save,
-            child: Text(
-              lang == AppLanguage.th ? 'บันทึก' : 'Save',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: theme.colorScheme.primary,
-              ),
-            ),
+            onPressed: _isSaving ? null : _save,
+            child: _isSaving
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: theme.colorScheme.primary,
+                    ),
+                  )
+                : Text(
+                    lang == AppLanguage.th ? 'บันทึก' : 'Save',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _nameCtrl,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              style: GoogleFonts.spaceGrotesk(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-              decoration: InputDecoration(
-                labelText: lang == AppLanguage.th
-                    ? 'ชื่อตารางฝึก (เช่น Push Day)'
-                    : 'Routine Name (e.g. Push Day)',
-                prefixIcon: const Icon(Icons.edit_note_outlined),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  lang == AppLanguage.th
-                      ? 'ท่าออกกำลังกายในตาราง'
-                      : 'Exercises',
+                TextField(
+                  controller: _nameCtrl,
+                  autofocus: widget.routineToEdit == null,
+                  enabled: !_isSaving,
+                  textCapitalization: TextCapitalization.words,
                   style: GoogleFonts.spaceGrotesk(
-                    fontSize: 14,
+                    fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: textMuted,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: lang == AppLanguage.th
+                        ? 'ชื่อตารางฝึก (เช่น Push Day)'
+                        : 'Routine Name (e.g. Push Day)',
+                    prefixIcon: const Icon(Icons.edit_note_outlined),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: _addExercise,
-                  icon: const Icon(Icons.add, size: 16),
-                  label: Text(
-                    lang == AppLanguage.th ? 'เพิ่มท่า' : 'Add Exercise',
-                  ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lang == AppLanguage.th
+                              ? 'ท่าออกกำลังกายในตาราง'
+                              : 'Exercises',
+                          style: GoogleFonts.spaceGrotesk(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: textMuted,
+                          ),
+                        ),
+                        if (_exercises.length > 1)
+                          Text(
+                            lang == AppLanguage.th
+                                ? 'ลากไอคอน ≡ หรือกด ▲/▼ เพื่อจัดลำดับ'
+                                : 'Drag ≡ or tap ▲/▼ to reorder',
+                            style: GoogleFonts.sarabun(
+                              fontSize: 11,
+                              color: textMuted.withValues(alpha: 0.8),
+                            ),
+                          ),
+                      ],
+                    ),
+                    TextButton.icon(
+                      onPressed: _isSaving ? null : _addExercise,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: Text(
+                        lang == AppLanguage.th ? 'เพิ่มท่า' : 'Add Exercise',
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (_exercises.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text(
-                  lang == AppLanguage.th
-                      ? 'ยังไม่ได้เพิ่มท่าบริหารใดๆ'
-                      : 'No exercises added yet',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: textMuted,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              )
-            else
-              ..._exercises.asMap().entries.map((e) {
-                final exIdx = e.key;
-                final ex = e.value;
-
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: AppColors.border),
-                  ),
-                  color: AppColors.surfaceElevated,
-                  child: Padding(
+                if (dupes > 0) ...[
+                  const SizedBox(height: 8),
+                  Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.orangeAccent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: Colors.orangeAccent.withValues(alpha: 0.35),
+                      ),
                     ),
                     child: Row(
                       children: [
-                        Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '${exIdx + 1}',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
+                        const Icon(
+                          Icons.warning_amber_rounded,
+                          size: 18,
+                          color: Colors.orangeAccent,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            ex['name'] as String,
+                            lang == AppLanguage.th
+                                ? 'พบท่าซ้ำในตาราง $dupes รายการ'
+                                : 'Found $dupes duplicate exercises',
                             style: GoogleFonts.sarabun(
+                              fontSize: 13,
+                              color: Colors.orangeAccent.shade100,
                               fontWeight: FontWeight.w600,
-                              fontSize: 15,
-                              color: Colors.white,
                             ),
                           ),
                         ),
-                        IconButton(
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            size: 20,
-                            color: Color(0xFFF87171),
+                        TextButton(
+                          onPressed: _isSaving ? null : _removeDuplicateExercises,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.orangeAccent,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          onPressed: () => _removeExercise(exIdx),
+                          child: Text(
+                            lang == AppLanguage.th ? 'ลบท่าซ้ำ' : 'Remove',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ),
                       ],
                     ),
                   ),
-                );
-              }),
-          ],
-        ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: _exercises.isEmpty
+                ? Center(
+                    child: Text(
+                      lang == AppLanguage.th
+                          ? 'ยังไม่ได้เพิ่มท่าบริหารใดๆ'
+                          : 'No exercises added yet',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: textMuted,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  )
+                : ReorderableListView.builder(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                    buildDefaultDragHandles: false,
+                    onReorder: _reorderExercises,
+                    proxyDecorator: (child, index, animation) {
+                      return Material(
+                        color: Colors.transparent,
+                        elevation: 6,
+                        shadowColor: Colors.black54,
+                        borderRadius: BorderRadius.circular(12),
+                        child: child,
+                      );
+                    },
+                    itemCount: _exercises.length,
+                    itemBuilder: (context, exIdx) {
+                      final ex = _exercises[exIdx];
+                      final itemKey = ex['_key'] as String;
+                      final canMoveUp = exIdx > 0 && !_isSaving;
+                      final canMoveDown =
+                          exIdx < _exercises.length - 1 && !_isSaving;
+
+                      return Padding(
+                        key: ValueKey(itemKey),
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Card(
+                          margin: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: const BorderSide(color: AppColors.border),
+                          ),
+                          color: AppColors.surfaceElevated,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                ReorderableDragStartListener(
+                                  index: exIdx,
+                                  enabled: !_isSaving,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 8,
+                                    ),
+                                    child: Icon(
+                                      Icons.drag_handle_rounded,
+                                      size: 20,
+                                      color: textMuted,
+                                    ),
+                                  ),
+                                ),
+                                Container(
+                                  width: 26,
+                                  height: 26,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary
+                                        .withValues(alpha: 0.15),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    '${exIdx + 1}',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    ex['name'] as String,
+                                    style: GoogleFonts.sarabun(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 15,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                if (_exercises.length > 1) ...[
+                                  IconButton(
+                                    icon: Icon(
+                                      Icons.keyboard_arrow_up_rounded,
+                                      size: 20,
+                                      color: canMoveUp
+                                          ? AppColors.textSecondary
+                                          : AppColors.border,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                      minHeight: 36,
+                                    ),
+                                    tooltip: lang == AppLanguage.th
+                                        ? 'เลื่อนขึ้น'
+                                        : 'Move up',
+                                    onPressed: canMoveUp
+                                        ? () => _moveExercise(exIdx, -1)
+                                        : null,
+                                  ),
+                                  IconButton(
+                                    icon: Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 20,
+                                      color: canMoveDown
+                                          ? AppColors.textSecondary
+                                          : AppColors.border,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                      minHeight: 36,
+                                    ),
+                                    tooltip: lang == AppLanguage.th
+                                        ? 'เลื่อนลง'
+                                        : 'Move down',
+                                    onPressed: canMoveDown
+                                        ? () => _moveExercise(exIdx, 1)
+                                        : null,
+                                  ),
+                                ],
+                                IconButton(
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 20,
+                                    color: Color(0xFFF87171),
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 36,
+                                    minHeight: 36,
+                                  ),
+                                  onPressed: _isSaving
+                                      ? null
+                                      : () => _removeExercise(exIdx),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }

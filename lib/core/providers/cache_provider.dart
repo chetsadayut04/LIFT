@@ -9,6 +9,7 @@ import '../../features/stats/stats_provider.dart';
 import '../../features/workout/active_workout_provider.dart';
 import '../../features/workout/routine_provider.dart';
 import '../database/database_helper.dart';
+import '../database/routine_dao.dart';
 
 final cacheInitProvider = FutureProvider<void>((ref) async {
   final user = ref.watch(authProvider);
@@ -33,6 +34,29 @@ final cacheInitProvider = FutureProvider<void>((ref) async {
   final channel = supabase.channel('db-changes');
   Timer? debounceTimer;
 
+  void scheduleSync() {
+    debounceTimer?.cancel();
+    debounceTimer = Timer(const Duration(milliseconds: 800), () async {
+      // Defer cache wipe/pull while a routine save/update is actively writing
+      if (RoutineDao.isMutatingRoutine) {
+        scheduleSync();
+        return;
+      }
+      try {
+        await DatabaseHelper.clearAndPopulateCache();
+        ref.invalidate(homeProvider);
+        ref.invalidate(historyProvider);
+        ref.invalidate(statsProvider);
+        ref.invalidate(routineProvider);
+        ref.read(activeWorkoutProvider.notifier).loadTodaySession();
+      } catch (e) {
+        if (kDebugMode) {
+          print("Error updating cache on realtime change: $e");
+        }
+      }
+    });
+  }
+
   channel.onPostgresChanges(
     event: PostgresChangeEvent.all,
     schema: 'public',
@@ -40,21 +64,7 @@ final cacheInitProvider = FutureProvider<void>((ref) async {
       if (kDebugMode) {
         print("Realtime change detected, debouncing sync: ${payload.toString()}");
       }
-      debounceTimer?.cancel();
-      debounceTimer = Timer(const Duration(milliseconds: 800), () async {
-        try {
-          await DatabaseHelper.clearAndPopulateCache();
-          ref.invalidate(homeProvider);
-          ref.invalidate(historyProvider);
-          ref.invalidate(statsProvider);
-          ref.invalidate(routineProvider);
-          ref.read(activeWorkoutProvider.notifier).loadTodaySession();
-        } catch (e) {
-          if (kDebugMode) {
-            print("Error updating cache on realtime change: $e");
-          }
-        }
-      });
+      scheduleSync();
     },
   ).subscribe();
 

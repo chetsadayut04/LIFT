@@ -77,6 +77,7 @@ class ActiveWorkoutNotifier extends StateNotifier<ActiveWorkoutState> {
   final _exerciseDao = ExerciseDao();
   final _setDao = SetDao();
   final _configDao = ExerciseConfigDao();
+  final Set<String> _addingExerciseNames = {};
 
   Future<void> startSession({String? name}) async {
     final today = _todayString();
@@ -130,48 +131,65 @@ class ActiveWorkoutNotifier extends StateNotifier<ActiveWorkoutState> {
     if (state.session == null) return;
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
+    final normalized = trimmed.toLowerCase();
 
-    // Prevent duplicate exercise names within the same session
+    // Prevent concurrent or duplicate adds of the same exercise within a session
+    if (_addingExerciseNames.contains(normalized)) return;
     final isDuplicate = state.exercises.any(
-      (e) => e.exercise.name.trim().toLowerCase() == trimmed.toLowerCase(),
+      (e) => e.exercise.name.trim().toLowerCase() == normalized,
     );
     if (isDuplicate) return;
 
-    final exercise = await _exerciseDao.insert(Exercise(
-      sessionId: state.session!.id!,
-      name: trimmed,
-      orderIndex: state.exercises.length,
-    ));
-    final results = await Future.wait([
-      _setDao.getLastSessionSetsDetailedForExercise(trimmed, state.session!.date),
-      _setDao.getPrWeightForExercise(trimmed),
-      _configDao.get(trimmed),
-    ]);
-    final detailedSets = results[0]
-        as List<({double weight, int reps, bool isWarmup})>;
-    final lastWorking = detailedSets
-        .where((s) => !s.isWarmup)
-        .map((s) => (weight: s.weight, reps: s.reps))
-        .toList();
-    final lastWarmup = detailedSets
-        .where((s) => s.isWarmup)
-        .map((s) => (weight: s.weight, reps: s.reps))
-        .toList();
-    final cfg = results[2] as ExerciseConfig;
-    state = state.copyWith(
-      exercises: [
-        ...state.exercises,
-        ExerciseWithSets(
-          exercise,
-          [],
-          lastSessionSets: lastWorking,
-          lastSessionWarmupSets: lastWarmup,
-          prKg: results[1] as double?,
-          repMin: cfg.repMin,
-          repMax: cfg.repMax,
-        ),
-      ],
-    );
+    _addingExerciseNames.add(normalized);
+    try {
+      final session = state.session!;
+      final exercise = await _exerciseDao.insert(Exercise(
+        sessionId: session.id!,
+        name: trimmed,
+        orderIndex: state.exercises.length,
+      ));
+      final results = await Future.wait([
+        _setDao.getLastSessionSetsDetailedForExercise(trimmed, session.date),
+        _setDao.getPrWeightForExercise(trimmed),
+        _configDao.get(trimmed),
+      ]);
+      final detailedSets = results[0]
+          as List<({double weight, int reps, bool isWarmup})>;
+      final lastWorking = detailedSets
+          .where((s) => !s.isWarmup)
+          .map((s) => (weight: s.weight, reps: s.reps))
+          .toList();
+      final lastWarmup = detailedSets
+          .where((s) => s.isWarmup)
+          .map((s) => (weight: s.weight, reps: s.reps))
+          .toList();
+      final cfg = results[2] as ExerciseConfig;
+
+      // Guard against Realtime sync (loadTodaySession) having already loaded this exercise
+      final alreadyInState = state.exercises.any(
+        (e) =>
+            (exercise.id != null && e.exercise.id == exercise.id) ||
+            e.exercise.name.trim().toLowerCase() == normalized,
+      );
+      if (alreadyInState) return;
+
+      state = state.copyWith(
+        exercises: [
+          ...state.exercises,
+          ExerciseWithSets(
+            exercise,
+            [],
+            lastSessionSets: lastWorking,
+            lastSessionWarmupSets: lastWarmup,
+            prKg: results[1] as double?,
+            repMin: cfg.repMin,
+            repMax: cfg.repMax,
+          ),
+        ],
+      );
+    } finally {
+      _addingExerciseNames.remove(normalized);
+    }
   }
 
   Future<void> updateRepRange(int exerciseId, int repMin, int repMax) async {

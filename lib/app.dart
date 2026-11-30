@@ -115,14 +115,6 @@ class _AppState extends ConsumerState<App> {
       themeMode: ThemeMode.dark,
       theme: _theme(ThemeMode.dark),
       darkTheme: _theme(ThemeMode.dark),
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
-        ),
-        child: child ?? const SizedBox.shrink(),
-      ),
       home: isRecovery
           ? const ResetPasswordScreen()
           : user == null
@@ -263,7 +255,11 @@ class _AppState extends ConsumerState<App> {
         backgroundColor: bg,
         foregroundColor: textPrimary,
         surfaceTintColor: Colors.transparent,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: AppColors.bg,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,

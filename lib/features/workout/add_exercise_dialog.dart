@@ -31,6 +31,7 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   List<String> _recent = [];
   List<String> _customNames = [];
   String _query = '';
+  bool _hasSelected = false;
 
   @override
   void initState() {
@@ -62,10 +63,11 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
   }
 
   void _select(String name) {
+    if (_hasSelected) return;
     final trimmed = name.trim();
-    if (trimmed.isNotEmpty) {
-      _customDao.insert(trimmed);
-    }
+    if (trimmed.isEmpty) return;
+    _hasSelected = true;
+    _customDao.insert(trimmed);
     Navigator.of(context).pop(trimmed);
   }
 
@@ -121,7 +123,12 @@ class _AddExerciseSheetState extends State<_AddExerciseSheet> {
 
   List<String> get _filtered {
     final candidates = _combinedCandidates;
-    if (_query.isEmpty) return candidates;
+    if (_query.isEmpty) {
+      final recentLower = _recent.map((r) => r.trim().toLowerCase()).toSet();
+      return candidates
+          .where((c) => !recentLower.contains(c.toLowerCase()))
+          .toList();
+    }
     return ExerciseSearchHelper.searchAndRank(
       query: _query,
       candidates: candidates,

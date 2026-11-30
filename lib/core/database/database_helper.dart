@@ -357,10 +357,36 @@ class DatabaseHelper {
     }
   }
 
+  static Future<void>? _cacheSyncInFlight;
+
   static Future<void> clearAndPopulateCache({
     @visibleForTesting Database? dbOverride,
     @visibleForTesting Future<void> Function()? syncUnsyncedRoutines,
     @visibleForTesting Future<List<dynamic>> Function()? fetchRemoteData,
+  }) {
+    if (dbOverride == null && _cacheSyncInFlight != null) {
+      return _cacheSyncInFlight!;
+    }
+    final future = _clearAndPopulateCacheImpl(
+      dbOverride: dbOverride,
+      syncUnsyncedRoutines: syncUnsyncedRoutines,
+      fetchRemoteData: fetchRemoteData,
+    );
+    if (dbOverride == null) {
+      _cacheSyncInFlight = future;
+      future.whenComplete(() {
+        if (identical(_cacheSyncInFlight, future)) {
+          _cacheSyncInFlight = null;
+        }
+      });
+    }
+    return future;
+  }
+
+  static Future<void> _clearAndPopulateCacheImpl({
+    Database? dbOverride,
+    Future<void> Function()? syncUnsyncedRoutines,
+    Future<List<dynamic>> Function()? fetchRemoteData,
   }) async {
     final useOverrides =
         dbOverride != null || syncUnsyncedRoutines != null || fetchRemoteData != null;

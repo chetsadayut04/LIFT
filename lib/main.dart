@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/database/db_factory.dart';
 import 'core/providers/unit_provider.dart';
+import 'core/theme/app_colors.dart';
 import 'app.dart';
 
 const String _supabaseUrl = 'https://tscsqdhnkfqvqcadvkdx.supabase.co';
@@ -15,7 +16,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
+      statusBarColor: AppColors.bg,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
     ),
