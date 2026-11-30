@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -422,17 +423,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       try {
         picked = await picker.pickImage(
           source: source,
-          maxWidth: 600,
-          maxHeight: 600,
-          imageQuality: 85,
+          maxWidth: 400,
+          maxHeight: 400,
+          imageQuality: 75,
         );
       } catch (err) {
         if (source == ImageSource.camera) {
           picked = await picker.pickImage(
             source: ImageSource.gallery,
-            maxWidth: 600,
-            maxHeight: 600,
-            imageQuality: 85,
+            maxWidth: 400,
+            maxHeight: 400,
+            imageQuality: 75,
           );
         } else {
           rethrow;
@@ -469,7 +470,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       }
 
       final bytes = await picked.readAsBytes();
-      final ext = picked.name.split('.').last;
+      final ext = picked.name.contains('.')
+          ? picked.name.split('.').last
+          : 'jpg';
       await ref.read(authProvider.notifier).uploadAvatar(bytes, ext);
 
       if (mounted) {
@@ -488,14 +491,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        final err = e.toString();
+        final err = e.toString().toLowerCase();
         String msg = lang == AppLanguage.th
             ? 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ'
             : 'Failed to upload image: $e';
-        if (err.contains('Bucket not found') || err.contains('bucket')) {
+        if (err.contains('too large')) {
           msg = lang == AppLanguage.th
-              ? 'ยังไม่ได้สร้าง Bucket "avatars" ใน Supabase หรือยังไม่ได้ตั้งเป็น Public'
-              : 'Bucket "avatars" not found in Supabase Storage or not set to Public.';
+              ? 'ไฟล์รูปภาพใหญ่เกินไป กรุณาเลือกรูปขนาดเล็กลง'
+              : 'Image file is too large. Please choose a smaller photo.';
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1254,6 +1257,49 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  Widget _buildAvatarFallback(String displayName) {
+    return Text(
+      displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
+      style: GoogleFonts.barlowCondensed(
+        fontSize: 34,
+        fontWeight: FontWeight.bold,
+        color: AppColors.primary,
+      ),
+    );
+  }
+
+  Widget _buildAvatarImage(String avatarUrl, String displayName) {
+    if (avatarUrl.startsWith('data:image/')) {
+      final commaIndex = avatarUrl.indexOf(',');
+      if (commaIndex != -1 && commaIndex + 1 < avatarUrl.length) {
+        try {
+          final bytes = base64Decode(avatarUrl.substring(commaIndex + 1));
+          return Image.memory(
+            bytes,
+            width: 80,
+            height: 80,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) =>
+                _buildAvatarFallback(displayName),
+          );
+        } catch (_) {
+          return _buildAvatarFallback(displayName);
+        }
+      }
+      return _buildAvatarFallback(displayName);
+    }
+
+    return Image.network(
+      WebImageUtils.getCorsSafeUrl(avatarUrl),
+      width: 80,
+      height: 80,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) =>
+          _buildAvatarFallback(displayName),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
@@ -1267,7 +1313,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final textMuted =
         Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
-    final avatarUrl = user?.userMetadata?['avatar_url'] as String?;
+    final localAvatarUrl = ref.watch(localAvatarProvider);
+    final remoteAvatarUrl = user?.userMetadata?['avatar_url'] as String?;
+    final avatarUrl = localAvatarUrl ?? remoteAvatarUrl;
     final displayName =
         user?.userMetadata?['full_name'] as String? ??
         user?.userMetadata?['name'] as String? ??
@@ -1455,44 +1503,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 child: avatarUrl != null
                                     ? ClipRRect(
                                         borderRadius: BorderRadius.circular(40),
-                                        child: Image.network(
-                                          WebImageUtils.getCorsSafeUrl(
-                                            avatarUrl,
-                                          ),
-                                          width: 80,
-                                          height: 80,
-                                          fit: BoxFit.cover,
-                                          errorBuilder:
-                                              (
-                                                context,
-                                                error,
-                                                stackTrace,
-                                              ) => Text(
-                                                displayName.isNotEmpty
-                                                    ? displayName[0]
-                                                          .toUpperCase()
-                                                    : 'U',
-                                                style:
-                                                    GoogleFonts.barlowCondensed(
-                                                      fontSize: 34,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                      color:
-                                                          AppColors.primary,
-                                                    ),
-                                              ),
+                                        child: _buildAvatarImage(
+                                          avatarUrl,
+                                          displayName,
                                         ),
                                       )
-                                    : Text(
-                                        displayName.isNotEmpty
-                                            ? displayName[0].toUpperCase()
-                                            : 'U',
-                                        style: GoogleFonts.barlowCondensed(
-                                          fontSize: 34,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
+                                    : _buildAvatarFallback(displayName),
                               ),
                               Container(
                                 padding: const EdgeInsets.all(5),

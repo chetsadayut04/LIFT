@@ -1193,16 +1193,6 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
     });
   }
 
-  void _moveExercise(int index, int delta) {
-    if (_isSaving) return;
-    final target = index + delta;
-    if (target < 0 || target >= _exercises.length) return;
-    setState(() {
-      final item = _exercises.removeAt(index);
-      _exercises.insert(target, item);
-    });
-  }
-
   Future<void> _save() async {
     if (_isSaving) return;
     final name = _nameCtrl.text.trim();
@@ -1364,8 +1354,8 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                         if (_exercises.length > 1)
                           Text(
                             lang == AppLanguage.th
-                                ? 'ลากไอคอน ≡ หรือกด ▲/▼ เพื่อจัดลำดับ'
-                                : 'Drag ≡ or tap ▲/▼ to reorder',
+                                ? 'ลากไอคอน ≡ เพื่อจัดลำดับ'
+                                : 'Drag ≡ to reorder',
                             style: GoogleFonts.sarabun(
                               fontSize: 11,
                               color: textMuted.withValues(alpha: 0.8),
@@ -1467,9 +1457,6 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                     itemBuilder: (context, exIdx) {
                       final ex = _exercises[exIdx];
                       final itemKey = ex['_key'] as String;
-                      final canMoveUp = exIdx > 0 && !_isSaving;
-                      final canMoveDown =
-                          exIdx < _exercises.length - 1 && !_isSaving;
 
                       return Padding(
                         key: ValueKey(itemKey),
@@ -1532,48 +1519,6 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                                     ),
                                   ),
                                 ),
-                                if (_exercises.length > 1) ...[
-                                  IconButton(
-                                    icon: Icon(
-                                      Icons.keyboard_arrow_up_rounded,
-                                      size: 20,
-                                      color: canMoveUp
-                                          ? AppColors.textSecondary
-                                          : AppColors.border,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 32,
-                                      minHeight: 36,
-                                    ),
-                                    tooltip: lang == AppLanguage.th
-                                        ? 'เลื่อนขึ้น'
-                                        : 'Move up',
-                                    onPressed: canMoveUp
-                                        ? () => _moveExercise(exIdx, -1)
-                                        : null,
-                                  ),
-                                  IconButton(
-                                    icon: Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      size: 20,
-                                      color: canMoveDown
-                                          ? AppColors.textSecondary
-                                          : AppColors.border,
-                                    ),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 32,
-                                      minHeight: 36,
-                                    ),
-                                    tooltip: lang == AppLanguage.th
-                                        ? 'เลื่อนลง'
-                                        : 'Move down',
-                                    onPressed: canMoveDown
-                                        ? () => _moveExercise(exIdx, 1)
-                                        : null,
-                                  ),
-                                ],
                                 IconButton(
                                   icon: const Icon(
                                     Icons.delete_outline_rounded,

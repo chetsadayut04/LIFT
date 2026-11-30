@@ -1,13 +1,57 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+String _localAvatarPrefKey(String userId) => 'local_avatar_data_$userId';
+
+class LocalAvatarNotifier extends StateNotifier<String?> {
+  final String? _userId;
+
+  LocalAvatarNotifier(this._userId) : super(null) {
+    _load();
+  }
+
+  Future<void> _load() async {
+    final userId = _userId;
+    if (userId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_localAvatarPrefKey(userId));
+    if (mounted) {
+      state = stored;
+    }
+  }
+
+  Future<void> setLocalAvatar(String dataUrl) async {
+    final userId = _userId;
+    if (userId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_localAvatarPrefKey(userId), dataUrl);
+    if (mounted) {
+      state = dataUrl;
+    }
+  }
+
+  Future<void> clear() async {
+    final userId = _userId;
+    if (userId != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_localAvatarPrefKey(userId));
+    }
+    if (mounted) {
+      state = null;
+    }
+  }
+}
+
 class AuthNotifier extends StateNotifier<User?> {
+  final Ref _ref;
   late final StreamSubscription<AuthState> _authSubscription;
   final SupabaseClient _client = Supabase.instance.client;
 
-  AuthNotifier() : super(Supabase.instance.client.auth.currentUser) {
+  AuthNotifier(this._ref) : super(Supabase.instance.client.auth.currentUser) {
     _authSubscription = _client.auth.onAuthStateChange.listen((data) {
       state = data.session?.user;
     });
@@ -44,6 +88,7 @@ class AuthNotifier extends StateNotifier<User?> {
   }
 
   Future<void> updateAvatarUrl(String url) async {
+    await _ref.read(localAvatarProvider.notifier).clear();
     final response = await _client.auth.updateUser(
       UserAttributes(data: {'avatar_url': url}),
     );
@@ -52,31 +97,72 @@ class AuthNotifier extends StateNotifier<User?> {
     }
   }
 
+  ({String ext, String mimeType}) _normalizeImageFormat(String extension) {
+    final cleaned = extension
+        .split('?')
+        .first
+        .replaceAll('.', '')
+        .trim()
+        .toLowerCase();
+    switch (cleaned) {
+      case 'png':
+        return (ext: 'png', mimeType: 'image/png');
+      case 'webp':
+        return (ext: 'webp', mimeType: 'image/webp');
+      case 'gif':
+        return (ext: 'gif', mimeType: 'image/gif');
+      case 'jpg':
+      case 'jpeg':
+      default:
+        return (ext: 'jpg', mimeType: 'image/jpeg');
+    }
+  }
+
   Future<String> uploadAvatar(Uint8List bytes, String extension) async {
     final user = _client.auth.currentUser;
     if (user == null) throw Exception('User not logged in');
 
-    final cleanExt = extension.replaceAll('.', '').toLowerCase();
+    final format = _normalizeImageFormat(extension);
     final fileName =
-        '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$cleanExt';
+        '${user.id}/${DateTime.now().millisecondsSinceEpoch}.${format.ext}';
 
-    await _client.storage
-        .from('avatars')
-        .uploadBinary(
-          fileName,
-          bytes,
-          fileOptions: FileOptions(
-            contentType: 'image/$cleanExt',
-            upsert: true,
-          ),
-        );
+    try {
+      await _client.storage
+          .from('avatars')
+          .uploadBinary(
+            fileName,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: format.mimeType,
+              upsert: true,
+            ),
+          );
 
-    final publicUrl = _client.storage.from('avatars').getPublicUrl(fileName);
-    await updateAvatarUrl(publicUrl);
-    return publicUrl;
+      final publicUrl = _client.storage.from('avatars').getPublicUrl(fileName);
+      await updateAvatarUrl(publicUrl);
+      return publicUrl;
+    } catch (e) {
+      final err = e.toString().toLowerCase();
+      final isStorageUnavailable =
+          e is StorageException ||
+          err.contains('bucket') ||
+          err.contains('row-level security') ||
+          err.contains('not found') ||
+          err.contains('unauthorized');
+      if (!isStorageUnavailable) rethrow;
+
+      // Keep local fallback reasonable in size and never bloat the Auth JWT.
+      if (bytes.length > 1500 * 1024) {
+        throw Exception('Image file is too large');
+      }
+      final dataUrl = 'data:${format.mimeType};base64,${base64Encode(bytes)}';
+      await _ref.read(localAvatarProvider.notifier).setLocalAvatar(dataUrl);
+      return dataUrl;
+    }
   }
 
   Future<void> removeAvatar() async {
+    await _ref.read(localAvatarProvider.notifier).clear();
     final response = await _client.auth.updateUser(
       UserAttributes(data: {'avatar_url': null}),
     );
@@ -104,8 +190,15 @@ class AuthNotifier extends StateNotifier<User?> {
 }
 
 final authProvider = StateNotifierProvider<AuthNotifier, User?>((ref) {
-  return AuthNotifier();
+  return AuthNotifier(ref);
 });
+
+final localAvatarProvider = StateNotifierProvider<LocalAvatarNotifier, String?>(
+  (ref) {
+    final userId = ref.watch(authProvider.select((user) => user?.id));
+    return LocalAvatarNotifier(userId);
+  },
+);
 
 class PasswordRecoveryNotifier extends StateNotifier<bool> {
   late final StreamSubscription<AuthState> _sub;

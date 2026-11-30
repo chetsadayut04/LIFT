@@ -8,6 +8,7 @@ class WebImageUtils {
   /// headers for XHR/fetch requests issued by Flutter Web's canvas renderer.
   /// Routing them through `images.weserv.nl` allows the browser to load the image cleanly.
   static String getCorsSafeUrl(String originalUrl) {
+    if (originalUrl.startsWith('data:')) return originalUrl;
     if (!kIsWeb) return originalUrl;
 
     if (originalUrl.contains('googleusercontent.com')) {

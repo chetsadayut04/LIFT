@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,8 +39,12 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
 
   Future<void> _sendMessage(String text) async {
     if (text.trim().isEmpty) return;
+    if (ref.read(aiChatProvider).isLoading) return;
     _inputController.clear();
-    await ref.read(aiChatProvider.notifier).sendMessage(text);
+    setState(() {});
+    final future = ref.read(aiChatProvider.notifier).sendMessage(text);
+    _scrollToBottom();
+    await future;
     _scrollToBottom();
   }
 
@@ -130,12 +135,18 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              lang == AppLanguage.th
-                                  ? 'วิทยาศาสตร์การกีฬา · พร้อมให้คำปรึกษา'
-                                  : 'Sports Science · Active',
+                              state.isLoading
+                                  ? (lang == AppLanguage.th
+                                      ? 'กำลังวิเคราะห์ข้อมูลและคิดคำตอบ...'
+                                      : 'Analyzing your workout data...')
+                                  : (lang == AppLanguage.th
+                                      ? 'วิทยาศาสตร์การกีฬา · พร้อมให้คำปรึกษา'
+                                      : 'Sports Science · Active'),
                               style: GoogleFonts.sarabun(
                                 fontSize: 12,
-                                color: AppColors.textMuted,
+                                color: state.isLoading
+                                    ? AppColors.primary
+                                    : AppColors.textMuted,
                               ),
                             ),
                           ],
@@ -272,7 +283,10 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                           state.messages.length + (state.isLoading ? 1 : 0),
                       itemBuilder: (context, index) {
                         if (index == state.messages.length) {
-                          return _buildThinkingBubble(context, accent, surface);
+                          return _AiThinkingBubble(
+                            accent: accent,
+                            isThai: lang == AppLanguage.th,
+                          );
                         }
                         final msg = state.messages[index];
                         return _buildChatBubble(
@@ -375,27 +389,38 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   const SizedBox(width: 10),
                   // Send button
                   GestureDetector(
-                    onTap: () => _sendMessage(_inputController.text),
+                    onTap: state.isLoading
+                        ? null
+                        : () => _sendMessage(_inputController.text),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 150),
                       width: 46,
                       height: 46,
                       decoration: BoxDecoration(
-                        color: _inputController.text.trim().isNotEmpty
-                            ? accent
-                            : AppColors.surfaceElevated,
+                        color: state.isLoading
+                            ? AppColors.surfaceElevated
+                            : (_inputController.text.trim().isNotEmpty
+                                ? accent
+                                : AppColors.surfaceElevated),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       alignment: Alignment.center,
-                      child: Icon(
-                        state.isLoading
-                            ? Icons.hourglass_empty
-                            : Icons.arrow_upward,
-                        color: _inputController.text.trim().isNotEmpty
-                            ? AppColors.onPrimary
-                            : AppColors.textMuted,
-                        size: 20,
-                      ),
+                      child: state.isLoading
+                          ? SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: accent,
+                              ),
+                            )
+                          : Icon(
+                              Icons.arrow_upward,
+                              color: _inputController.text.trim().isNotEmpty
+                                  ? AppColors.onPrimary
+                                  : AppColors.textMuted,
+                              size: 20,
+                            ),
                     ),
                   ),
                 ],
@@ -509,34 +534,71 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     );
   }
 
-  Widget _buildThinkingBubble(
-    BuildContext context,
-    Color accent,
-    Color surface,
-  ) {
+}
+
+class _AiThinkingBubble extends StatefulWidget {
+  final Color accent;
+  final bool isThai;
+
+  const _AiThinkingBubble({required this.accent, required this.isThai});
+
+  @override
+  State<_AiThinkingBubble> createState() => _AiThinkingBubbleState();
+}
+
+class _AiThinkingBubbleState extends State<_AiThinkingBubble>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.1),
-              border: Border.all(color: accent.withValues(alpha: 0.15)),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.bolt_rounded,
-              size: 16,
-              color: accent,
-            ),
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              final pulse =
+                  0.65 + 0.35 * (0.5 + 0.5 * math.sin(_controller.value * 2 * math.pi));
+              return Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: widget.accent.withValues(alpha: 0.1 + 0.12 * pulse),
+                  border: Border.all(
+                    color: widget.accent.withValues(alpha: 0.2 + 0.35 * pulse),
+                  ),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.bolt_rounded,
+                  size: 16,
+                  color: widget.accent.withValues(alpha: pulse),
+                ),
+              );
+            },
           ),
           const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: const BorderRadius.only(
@@ -547,15 +609,28 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
               ),
               border: Border.all(color: AppColors.border),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildDot(0),
-                const SizedBox(width: 4),
-                _buildDot(1),
-                const SizedBox(width: 4),
-                _buildDot(2),
-              ],
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (int i = 0; i < 3; i++) ...[
+                      _buildBouncingDot(i),
+                      if (i < 2) const SizedBox(width: 5),
+                    ],
+                    const SizedBox(width: 10),
+                    Text(
+                      widget.isThai ? 'กำลังคิดคำตอบ...' : 'Thinking...',
+                      style: GoogleFonts.sarabun(
+                        fontSize: 12,
+                        color: AppColors.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -563,14 +638,26 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
     );
   }
 
-  Widget _buildDot(int index) {
-    return SizedBox(
-      width: 7,
-      height: 7,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.primary,
-          shape: BoxShape.circle,
+  Widget _buildBouncingDot(int index) {
+    final phase = (_controller.value * 2 * math.pi) - (index * 0.75);
+    final wave = math.max(0.0, math.sin(phase));
+    final offsetY = -4.5 * wave;
+    final opacity = 0.35 + 0.65 * wave;
+    final scale = 0.85 + 0.25 * wave;
+
+    return Transform.translate(
+      offset: Offset(0, offsetY),
+      child: Transform.scale(
+        scale: scale,
+        child: SizedBox(
+          width: 7,
+          height: 7,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: widget.accent.withValues(alpha: opacity),
+              shape: BoxShape.circle,
+            ),
+          ),
         ),
       ),
     );
