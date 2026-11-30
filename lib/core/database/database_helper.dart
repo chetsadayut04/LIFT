@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'routine_dao.dart';
@@ -23,6 +24,7 @@ String generateUUID() {
 
 class DatabaseHelper {
   static Database? _db;
+  static const String lastCachedUserIdKey = 'last_cached_user_id';
 
   static Future<Database> get database async {
     _db ??= await _open();
@@ -358,6 +360,64 @@ class DatabaseHelper {
   }
 
   static Future<void>? _cacheSyncInFlight;
+
+  /// Wipes all locally cached SQLite tables (used on sign-out or account switch).
+  static Future<void> clearAllLocalData({
+    @visibleForTesting Database? dbOverride,
+  }) async {
+    if (dbOverride == null && _cacheSyncInFlight != null) {
+      try {
+        await _cacheSyncInFlight;
+      } catch (_) {}
+    }
+    final db = dbOverride ?? await database;
+    await db.transaction((txn) async {
+      final batch = txn.batch();
+      batch.delete('sets');
+      batch.delete('exercises');
+      batch.delete('sessions');
+      batch.delete('exercise_configs');
+      batch.delete('tombstones');
+      batch.delete('profiles');
+      batch.delete('weight_logs');
+      batch.delete('routine_sets');
+      batch.delete('routine_exercises');
+      batch.delete('routines');
+      batch.delete('ai_chat_messages');
+      batch.delete('custom_exercises');
+      await batch.commit(noResult: true);
+    });
+  }
+
+  /// Ensures local SQLite cache belongs to [currentUserId]. If a different
+  /// account was previously cached on this device, wipes all local tables
+  /// before any sync runs so data never leaks across accounts.
+  static Future<bool> clearLocalDataIfUserChanged(
+    String currentUserId, {
+    @visibleForTesting Database? dbOverride,
+    @visibleForTesting String? previousUserIdOverride,
+    @visibleForTesting Future<void> Function(String userId)? saveUserIdOverride,
+  }) async {
+    SharedPreferences? prefs;
+    final previousUserId = previousUserIdOverride ??
+        (prefs = await SharedPreferences.getInstance())
+            .getString(lastCachedUserIdKey);
+
+    final switched =
+        previousUserId != null && previousUserId != currentUserId;
+    if (switched) {
+      await clearAllLocalData(dbOverride: dbOverride);
+    }
+
+    if (saveUserIdOverride != null) {
+      await saveUserIdOverride(currentUserId);
+    } else {
+      prefs ??= await SharedPreferences.getInstance();
+      await prefs.setString(lastCachedUserIdKey, currentUserId);
+    }
+
+    return switched;
+  }
 
   static Future<void> clearAndPopulateCache({
     @visibleForTesting Database? dbOverride,

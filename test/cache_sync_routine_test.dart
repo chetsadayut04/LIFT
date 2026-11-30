@@ -331,4 +331,141 @@ void main() {
       expect(RoutineDao.isMutatingRoutine, isFalse);
     },
   );
+
+  test(
+    'clearAllLocalData wipes all local SQLite tables cleanly',
+    () async {
+      final sessionId = await db.insert('sessions', {
+        'date': '2026-11-30',
+        'name': 'User A Session',
+        'created_at': 1000,
+      });
+      final exId = await db.insert('exercises', {
+        'session_id': sessionId,
+        'name': 'Bench Press',
+        'order_index': 0,
+      });
+      await db.insert('sets', {
+        'exercise_id': exId,
+        'set_number': 1,
+        'weight_kg': 60.0,
+        'reps': 10,
+        'created_at': 1001,
+      });
+      final routineId = await db.insert('routines', {
+        'uuid': 'user-a-routine',
+        'name': 'User A Push',
+        'created_at': 1000,
+        'is_synced': 0,
+      });
+      final routineExId = await db.insert('routine_exercises', {
+        'uuid': 'user-a-rex',
+        'routine_id': routineId,
+        'name': 'Bench Press',
+        'order_index': 0,
+        'is_synced': 0,
+      });
+      await db.insert('routine_sets', {
+        'uuid': 'user-a-rset',
+        'routine_exercise_id': routineExId,
+        'set_number': 1,
+        'weight_kg': 60.0,
+        'reps': 8,
+        'is_synced': 0,
+      });
+      await db.insert('ai_chat_messages', {
+        'uuid': 'msg-1',
+        'is_user': 1,
+        'text': 'Private chat from User A',
+        'timestamp': 1002,
+      });
+      await db.insert('custom_exercises', {
+        'uuid': 'cex-1',
+        'name': 'User A Secret Lift',
+        'category': 'chest',
+        'created_at': 1003,
+      });
+      await db.insert('profiles', {
+        'id': 'user-a',
+        'height': 175.0,
+        'updated_at': 1004,
+      });
+      await db.insert('weight_logs', {
+        'uuid': 'wl-1',
+        'weight_kg': 70.0,
+        'logged_at': 1005,
+      });
+      await db.insert('exercise_configs', {
+        'name': 'Bench Press',
+        'rep_min': 6,
+        'rep_max': 10,
+      });
+      await db.insert('tombstones', {
+        'uuid': 'dead-1',
+        'table_name': 'sessions',
+        'deleted_at': 1006,
+      });
+
+      await DatabaseHelper.clearAllLocalData(dbOverride: db);
+
+      for (final table in [
+        'sets',
+        'exercises',
+        'sessions',
+        'exercise_configs',
+        'tombstones',
+        'profiles',
+        'weight_logs',
+        'routine_sets',
+        'routine_exercises',
+        'routines',
+        'ai_chat_messages',
+        'custom_exercises',
+      ]) {
+        expect(await db.query(table), isEmpty, reason: 'Table $table should be empty');
+      }
+    },
+  );
+
+  test(
+    'clearLocalDataIfUserChanged wipes cache on account switch and preserves for same user',
+    () async {
+      await db.insert('routines', {
+        'uuid': 'r-user-a',
+        'name': 'User A Routine',
+        'created_at': 1000,
+        'is_synced': 0,
+      });
+      await db.insert('ai_chat_messages', {
+        'uuid': 'chat-user-a',
+        'is_user': 1,
+        'text': 'Hello from User A',
+        'timestamp': 1001,
+      });
+
+      String? savedUserId;
+      final sameUserSwitched = await DatabaseHelper.clearLocalDataIfUserChanged(
+        'user-a',
+        dbOverride: db,
+        previousUserIdOverride: 'user-a',
+        saveUserIdOverride: (id) async => savedUserId = id,
+      );
+      expect(sameUserSwitched, isFalse);
+      expect(savedUserId, 'user-a');
+      expect((await db.query('routines')).length, 1);
+      expect((await db.query('ai_chat_messages')).length, 1);
+
+      final differentUserSwitched =
+          await DatabaseHelper.clearLocalDataIfUserChanged(
+        'user-b',
+        dbOverride: db,
+        previousUserIdOverride: 'user-a',
+        saveUserIdOverride: (id) async => savedUserId = id,
+      );
+      expect(differentUserSwitched, isTrue);
+      expect(savedUserId, 'user-b');
+      expect(await db.query('routines'), isEmpty);
+      expect(await db.query('ai_chat_messages'), isEmpty);
+    },
+  );
 }

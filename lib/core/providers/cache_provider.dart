@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../features/ai_coach/ai_chat_provider.dart';
 import '../../features/auth/auth_provider.dart';
 import '../../features/home/home_provider.dart';
 import '../../features/history/history_provider.dart';
@@ -12,16 +13,18 @@ import '../database/database_helper.dart';
 import '../database/routine_dao.dart';
 
 final cacheInitProvider = FutureProvider<void>((ref) async {
-  final user = ref.watch(authProvider);
-  if (user == null) return;
+  final userId = ref.watch(authProvider.select((user) => user?.id));
+  if (userId == null) return;
 
   // 1. Initial Cache Pull on Startup / Login
   try {
+    await DatabaseHelper.clearLocalDataIfUserChanged(userId);
     await DatabaseHelper.clearAndPopulateCache();
     ref.invalidate(homeProvider);
     ref.invalidate(historyProvider);
     ref.invalidate(statsProvider);
     ref.invalidate(routineProvider);
+    ref.invalidate(aiChatProvider);
     ref.read(activeWorkoutProvider.notifier).loadTodaySession();
   } catch (e) {
     if (kDebugMode) {

@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/database/database_helper.dart';
+import '../../core/database/routine_dao.dart';
 
 String _localAvatarPrefKey(String userId) => 'local_avatar_data_$userId';
 
@@ -179,6 +181,18 @@ class AuthNotifier extends StateNotifier<User?> {
   }
 
   Future<void> signOut() async {
+    try {
+      await RoutineDao().syncUnsyncedRoutines();
+    } catch (_) {}
+    try {
+      await DatabaseHelper.clearAllLocalData();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(DatabaseHelper.lastCachedUserIdKey);
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error clearing local cache on signOut: $e');
+      }
+    }
     await _client.auth.signOut();
   }
 
