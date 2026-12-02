@@ -114,9 +114,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          lang == AppLanguage.th
-                              ? 'LIFT Coach'
-                              : 'LIFT Coach',
+                          lang == AppLanguage.th ? 'LIFT Coach' : 'LIFT Coach',
                           style: GoogleFonts.barlowCondensed(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -137,11 +135,11 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                             Text(
                               state.isLoading
                                   ? (lang == AppLanguage.th
-                                      ? 'กำลังวิเคราะห์ข้อมูลและคิดคำตอบ...'
-                                      : 'Analyzing your workout data...')
+                                        ? 'กำลังวิเคราะห์ข้อมูลและคิดคำตอบ...'
+                                        : 'Analyzing your workout data...')
                                   : (lang == AppLanguage.th
-                                      ? 'วิทยาศาสตร์การกีฬา · พร้อมให้คำปรึกษา'
-                                      : 'Sports Science · Active'),
+                                        ? 'วิทยาศาสตร์การกีฬา · พร้อมให้คำปรึกษา'
+                                        : 'Sports Science · Active'),
                               style: GoogleFonts.sarabun(
                                 fontSize: 12,
                                 color: state.isLoading
@@ -231,20 +229,26 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                                 width: 90,
                                 height: 90,
                                 fit: BoxFit.contain,
-                                cacheWidth: (90 * MediaQuery.devicePixelRatioOf(context)).round(),
-                                errorBuilder: (context, error, stackTrace) => Container(
-                                  width: 60,
-                                  height: 60,
-                                  decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: 0.12),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.auto_awesome_rounded,
-                                    size: 30,
-                                    color: accent,
-                                  ),
-                                ),
+                                cacheWidth:
+                                    (90 *
+                                            MediaQuery.devicePixelRatioOf(
+                                              context,
+                                            ))
+                                        .round(),
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Container(
+                                      width: 60,
+                                      height: 60,
+                                      decoration: BoxDecoration(
+                                        color: accent.withValues(alpha: 0.12),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        Icons.auto_awesome_rounded,
+                                        size: 30,
+                                        color: accent,
+                                      ),
+                                    ),
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -400,8 +404,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                         color: state.isLoading
                             ? AppColors.surfaceElevated
                             : (_inputController.text.trim().isNotEmpty
-                                ? accent
-                                : AppColors.surfaceElevated),
+                                  ? accent
+                                  : AppColors.surfaceElevated),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       alignment: Alignment.center,
@@ -464,11 +468,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                 borderRadius: BorderRadius.circular(8),
               ),
               alignment: Alignment.center,
-              child: Icon(
-                Icons.bolt_rounded,
-                size: 16,
-                color: accent,
-              ),
+              child: Icon(Icons.bolt_rounded, size: 16, color: accent),
             ),
             const SizedBox(width: 8),
           ],
@@ -533,7 +533,6 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       ),
     );
   }
-
 }
 
 class _AiThinkingBubble extends StatefulWidget {
@@ -576,7 +575,9 @@ class _AiThinkingBubbleState extends State<_AiThinkingBubble>
             animation: _controller,
             builder: (context, child) {
               final pulse =
-                  0.65 + 0.35 * (0.5 + 0.5 * math.sin(_controller.value * 2 * math.pi));
+                  0.65 +
+                  0.35 *
+                      (0.5 + 0.5 * math.sin(_controller.value * 2 * math.pi));
               return Container(
                 width: 28,
                 height: 28,
@@ -621,7 +622,7 @@ class _AiThinkingBubbleState extends State<_AiThinkingBubble>
                     ],
                     const SizedBox(width: 10),
                     Text(
-                      widget.isThai ? 'กำลังคิดคำตอบ...' : 'Thinking...',
+                      widget.isThai ? '...' : '...',
                       style: GoogleFonts.sarabun(
                         fontSize: 12,
                         color: AppColors.textMuted,

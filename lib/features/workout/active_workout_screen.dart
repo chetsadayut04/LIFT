@@ -33,21 +33,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     });
   }
 
-  void _toggleCollapseAll(List<ExerciseWithSets> exercises) {
-    final ids = exercises
-        .map((e) => e.exercise.id)
-        .whereType<int>()
-        .toSet();
-    final allCollapsed = ids.isNotEmpty && ids.every(_collapsedIds.contains);
-    setState(() {
-      if (allCollapsed) {
-        _collapsedIds.clear();
-      } else {
-        _collapsedIds.addAll(ids);
-      }
-    });
-  }
-
   Future<void> _showRestTimer(
     BuildContext context,
     WidgetRef ref, {
@@ -246,29 +231,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                 ),
               ),
         actions: [
-          if (state.exercises.length > 1) ...[
-            Builder(
-              builder: (_) {
-                final ids = state.exercises
-                    .map((e) => e.exercise.id)
-                    .whereType<int>()
-                    .toSet();
-                final allCollapsed =
-                    ids.isNotEmpty && ids.every(_collapsedIds.contains);
-                return IconButton(
-                  icon: Icon(
-                    allCollapsed
-                        ? Icons.unfold_more_rounded
-                        : Icons.unfold_less_rounded,
-                  ),
-                  tooltip: allCollapsed
-                      ? (lang == AppLanguage.th ? 'กางทั้งหมด' : 'Expand All')
-                      : (lang == AppLanguage.th ? 'พับทั้งหมด' : 'Collapse All'),
-                  onPressed: () => _toggleCollapseAll(state.exercises),
-                );
-              },
-            ),
-          ],
           if (!readOnly)
             IconButton(
               icon: const Icon(Icons.timer_outlined),
@@ -520,21 +482,6 @@ class _ExerciseCard extends ConsumerWidget {
                               ],
                             ),
                           ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            isCollapsed
-                                ? Icons.keyboard_arrow_down_rounded
-                                : Icons.keyboard_arrow_up_rounded,
-                            size: 20,
-                            color: textMuted,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 32,
-                            minHeight: 32,
-                          ),
-                          onPressed: onToggleCollapse,
                         ),
                         if (!readOnly)
                           PopupMenuButton<String>(
