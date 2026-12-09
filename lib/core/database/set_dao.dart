@@ -1,10 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/workout_set.dart';
 import 'database_helper.dart';
 
 class SetDao {
-  final _supabase = Supabase.instance.client;
+  SupabaseClient get _supabase => Supabase.instance.client;
 
   Future<WorkoutSet> insert(WorkoutSet set) async {
     final user = _supabase.auth.currentUser;
@@ -161,8 +162,11 @@ class SetDao {
 
   /// Sets (non-warmup) from the most recent session before [beforeDate] that had [exerciseName].
   Future<List<({double weight, int reps})>> getLastSessionSetsForExercise(
-      String exerciseName, String beforeDate) async {
-    final db = await DatabaseHelper.database;
+    String exerciseName,
+    String beforeDate, {
+    @visibleForTesting Database? dbOverride,
+  }) async {
+    final db = dbOverride ?? await DatabaseHelper.database;
     final rows = await db.rawQuery('''
       SELECT s.weight_kg, s.reps FROM sets s
       JOIN exercises e ON s.exercise_id = e.id
@@ -171,7 +175,8 @@ class SetDao {
         AND ss.date = (
           SELECT MAX(ss2.date) FROM sessions ss2
           JOIN exercises e2 ON e2.session_id = ss2.id
-          WHERE e2.name = ? AND ss2.date < ?
+          JOIN sets s2 ON s2.exercise_id = e2.id
+          WHERE e2.name = ? AND s2.is_warmup = 0 AND ss2.date < ?
         )
       ORDER BY s.set_number ASC
     ''', [exerciseName, exerciseName, beforeDate]);
@@ -182,8 +187,11 @@ class SetDao {
 
   /// Sets (including warmup sets) from the most recent session before [beforeDate] that had [exerciseName].
   Future<List<({double weight, int reps, bool isWarmup})>> getLastSessionSetsDetailedForExercise(
-      String exerciseName, String beforeDate) async {
-    final db = await DatabaseHelper.database;
+    String exerciseName,
+    String beforeDate, {
+    @visibleForTesting Database? dbOverride,
+  }) async {
+    final db = dbOverride ?? await DatabaseHelper.database;
     final rows = await db.rawQuery('''
       SELECT s.weight_kg, s.reps, s.is_warmup FROM sets s
       JOIN exercises e ON s.exercise_id = e.id
@@ -192,6 +200,7 @@ class SetDao {
         AND ss.date = (
           SELECT MAX(ss2.date) FROM sessions ss2
           JOIN exercises e2 ON e2.session_id = ss2.id
+          JOIN sets s2 ON s2.exercise_id = e2.id
           WHERE e2.name = ? AND ss2.date < ?
         )
       ORDER BY s.set_number ASC
