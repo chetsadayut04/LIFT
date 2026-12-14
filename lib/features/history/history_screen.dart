@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/providers/translation_provider.dart';
+import '../../core/providers/tab_provider.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/routine_image_helper.dart';
 import '../home/home_provider.dart';
@@ -23,30 +24,94 @@ class HistoryScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(lang.tr('nav_history'))),
       body: history.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: AppColors.primary),
+              const SizedBox(height: 14),
+              Text(
+                lang == AppLanguage.th
+                    ? 'กำลังโหลดประวัติการฝึก...'
+                    : 'Loading workout history...',
+                style: GoogleFonts.sarabun(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
         error: (e, _) => Center(
-          child: Text(lang == AppLanguage.th ? 'เกิดข้อผิดพลาด: $e' : 'Error: $e', style: TextStyle(color: textSec)),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  size: 40,
+                  color: AppColors.error,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  lang == AppLanguage.th
+                      ? 'ไม่สามารถโหลดประวัติได้: $e'
+                      : 'Error loading history: $e',
+                  style: TextStyle(color: textSec),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => ref.read(historyProvider.notifier).load(),
+                  child: Text(lang == AppLanguage.th ? 'ลองใหม่' : 'Retry'),
+                ),
+              ],
+            ),
+          ),
         ),
         data: (sessions) {
           if (sessions.isEmpty) {
             return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: Image.asset(
-                      'assets/images/empty_history.webp',
-                      width: 120,
-                      height: 120,
-                      fit: BoxFit.contain,
-                      cacheWidth: (120 * MediaQuery.devicePixelRatioOf(context)).round(),
-                      errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/images/empty_history.webp',
+                        width: 120,
+                        height: 120,
+                        fit: BoxFit.contain,
+                        cacheWidth: (120 * MediaQuery.devicePixelRatioOf(context)).round(),
+                        errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(lang.tr('history_no_records'), style: TextStyle(color: textMuted)),
-                ],
+                    const SizedBox(height: 16),
+                    Text(
+                      lang.tr('history_no_records'),
+                      style: GoogleFonts.sarabun(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton(
+                      onPressed: () {
+                        ref.read(activeTabProvider.notifier).state = 0;
+                        Navigator.pop(context);
+                      },
+                      child: Text(
+                        lang == AppLanguage.th
+                            ? 'ไปหน้าหลักเพื่อเริ่มฝึก'
+                            : 'Go to Home to Start',
+                      ),
+                    ),
+                  ],
+                ),
               ),
             );
           }
@@ -206,8 +271,8 @@ class _SessionTile extends ConsumerWidget {
                 children: [
                   Text(
                     day,
-                    style: GoogleFonts.spaceGrotesk(
-                      fontSize: 22,
+                    style: GoogleFonts.barlowCondensed(
+                      fontSize: 24,
                       fontWeight: FontWeight.w700,
                       height: 1,
                       letterSpacing: -0.5,

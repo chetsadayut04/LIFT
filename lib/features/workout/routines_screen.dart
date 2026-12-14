@@ -47,43 +47,69 @@ class RoutinesScreen extends ConsumerWidget {
                   Row(
                     children: [
                       // Camera Scanner / Import QR button
-                      GestureDetector(
-                        onTap: () => _importRoutineFromQr(context, ref),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
+                      Tooltip(
+                        message: lang == AppLanguage.th
+                            ? 'นำเข้าตารางจาก QR'
+                            : 'Import routine from QR',
+                        child: Semantics(
+                          button: true,
+                          label: lang == AppLanguage.th
+                              ? 'นำเข้าตารางจาก QR'
+                              : 'Import routine from QR',
+                          child: Material(
                             color: AppColors.surfaceElevated,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppColors.border,
-                              width: 1,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => _importRoutineFromQr(context, ref),
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: AppColors.border,
+                                    width: 1,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.qr_code_scanner_outlined,
+                                  size: 20,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
                             ),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.qr_code_scanner_outlined,
-                            size: 18,
-                            color: AppColors.textMuted,
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
                       // Create new routine button
-                      GestureDetector(
-                        onTap: () => _createNewRoutine(context, ref),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
+                      Tooltip(
+                        message: lang == AppLanguage.th
+                            ? 'สร้างตารางฝึกใหม่'
+                            : 'Create new routine',
+                        child: Semantics(
+                          button: true,
+                          label: lang == AppLanguage.th
+                              ? 'สร้างตารางฝึกใหม่'
+                              : 'Create new routine',
+                          child: Material(
                             color: Theme.of(context).colorScheme.primary,
                             borderRadius: BorderRadius.circular(10),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.add,
-                            size: 22,
-                            color: AppColors.onPrimary,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () => _createNewRoutine(context, ref),
+                              child: const SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Icon(
+                                  Icons.add,
+                                  size: 22,
+                                  color: AppColors.onPrimary,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -97,9 +123,64 @@ class RoutinesScreen extends ConsumerWidget {
             // Routines content
             Expanded(
               child: state.isLoading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            lang == AppLanguage.th
+                                ? 'กำลังโหลดตารางฝึก...'
+                                : 'Loading routines...',
+                            style: GoogleFonts.sarabun(
+                              fontSize: 13,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : state.error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              size: 40,
+                              color: AppColors.error,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              lang == AppLanguage.th
+                                  ? 'ไม่สามารถโหลดตารางฝึกได้'
+                                  : 'Failed to load routines',
+                              style: GoogleFonts.sarabun(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textPrimary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: () =>
+                                  ref.read(routineProvider.notifier).load(),
+                              child: Text(
+                                lang == AppLanguage.th ? 'ลองใหม่' : 'Retry',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
                   : state.routines.isEmpty
-                  ? _buildEmptyState(context, lang)
+                  ? _buildEmptyState(context, ref, lang)
                   : _buildRoutinesList(
                       context,
                       ref,
@@ -114,7 +195,11 @@ class RoutinesScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, AppLanguage lang) {
+  Widget _buildEmptyState(
+    BuildContext context,
+    WidgetRef ref,
+    AppLanguage lang,
+  ) {
     final theme = Theme.of(context);
     return Center(
       child: Padding(
@@ -145,6 +230,16 @@ class RoutinesScreen extends ConsumerWidget {
               ),
               textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () => _createNewRoutine(context, ref),
+              icon: const Icon(Icons.add),
+              label: Text(
+                lang == AppLanguage.th
+                    ? 'สร้างตารางฝึกแรก'
+                    : 'Create First Routine',
+              ),
+            ),
           ],
         ),
       ),
@@ -168,31 +263,13 @@ class RoutinesScreen extends ConsumerWidget {
         final exercises = item.exercises;
 
         final gradients = [
-          LinearGradient(
+          AppColors.cardGradient,
+          const LinearGradient(
             colors: [AppColors.primary, AppColors.primaryVariant],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
-          const LinearGradient(
-            colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          const LinearGradient(
-            colors: [Color(0xFFEF4444), Color(0xFFB91C1C)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          LinearGradient(
-            colors: [AppColors.primary, AppColors.primaryVariant],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          const LinearGradient(
-            colors: [Color(0xFFFBBF24), Color(0xFFD97706)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          AppColors.cyanGradient,
         ];
         final gradient = gradients[index % gradients.length];
 
@@ -310,71 +387,122 @@ class RoutinesScreen extends ConsumerWidget {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                              // Edit button
-                            GestureDetector(
-                              onTap: () => _editRoutine(context, item),
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
+                            // Edit button
+                            Tooltip(
+                              message: lang == AppLanguage.th
+                                  ? 'แก้ไขตาราง ${routine.name}'
+                                  : 'Edit ${routine.name}',
+                              child: Semantics(
+                                button: true,
+                                label: lang == AppLanguage.th
+                                    ? 'แก้ไขตาราง ${routine.name}'
+                                    : 'Edit ${routine.name}',
+                                child: Material(
                                   color: AppColors.surfaceElevated,
                                   borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                alignment: Alignment.center,
-                                child: Icon(
-                                  Icons.edit_outlined,
-                                  size: 16,
-                                  color: accent,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            // QR share button
-                            GestureDetector(
-                              onTap: () =>
-                                  _shareRoutineAsQr(context, item, lang),
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: AppColors.surfaceElevated,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                alignment: Alignment.center,
-                                child: const Icon(
-                                  Icons.qr_code_2_outlined,
-                                  size: 16,
-                                  color: AppColors.textMuted,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            // Delete button
-                            GestureDetector(
-                              onTap: () => _confirmDeleteRoutine(
-                                context,
-                                ref,
-                                routine.id!,
-                                routine.name,
-                                lang,
-                              ),
-                              child: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEF4444).withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: const Color(0xFFEF4444).withValues(alpha: 0.25),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () => _editRoutine(context, item),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AppColors.border,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Icon(
+                                        Icons.edit_outlined,
+                                        size: 18,
+                                        color: accent,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                alignment: Alignment.center,
-                                child: const Icon(
-                                  Icons.delete_outline_rounded,
-                                  size: 16,
-                                  color: Color(0xFFF87171),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            // QR share button
+                            Tooltip(
+                              message: lang == AppLanguage.th
+                                  ? 'แชร์ QR ${routine.name}'
+                                  : 'Share QR ${routine.name}',
+                              child: Semantics(
+                                button: true,
+                                label: lang == AppLanguage.th
+                                    ? 'แชร์ QR ${routine.name}'
+                                    : 'Share QR ${routine.name}',
+                                child: Material(
+                                  color: AppColors.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () =>
+                                        _shareRoutineAsQr(context, item, lang),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AppColors.border,
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.qr_code_2_outlined,
+                                        size: 18,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            // Delete button
+                            Tooltip(
+                              message: lang == AppLanguage.th
+                                  ? 'ลบตาราง ${routine.name}'
+                                  : 'Delete ${routine.name}',
+                              child: Semantics(
+                                button: true,
+                                label: lang == AppLanguage.th
+                                    ? 'ลบตาราง ${routine.name}'
+                                    : 'Delete ${routine.name}',
+                                child: Material(
+                                  color: AppColors.error.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () => _confirmDeleteRoutine(
+                                      context,
+                                      ref,
+                                      routine.id!,
+                                      routine.name,
+                                      lang,
+                                    ),
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: AppColors.error.withValues(
+                                            alpha: 0.25,
+                                          ),
+                                        ),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: const Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: AppColors.error,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -434,7 +562,7 @@ class RoutinesScreen extends ConsumerWidget {
                       child: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: AppColors.primary,
-                          foregroundColor: const Color(0xFF000000),
+                          foregroundColor: AppColors.onPrimary,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(23),
                           ),
@@ -514,8 +642,8 @@ class RoutinesScreen extends ConsumerWidget {
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF1A0800),
-              foregroundColor: const Color(0xFFFF5A3C),
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onError,
             ),
             child: Text(lang == AppLanguage.th ? 'ลบ' : 'Delete'),
           ),
@@ -572,16 +700,9 @@ class RoutinesScreen extends ConsumerWidget {
               border: Border.all(
                 color: Theme.of(
                   context,
-                ).colorScheme.primary.withValues(alpha: 0.2),
+                ).colorScheme.primary.withValues(alpha: 0.25),
                 width: 1,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  blurRadius: 30,
-                  spreadRadius: 5,
-                ),
-              ],
             ),
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -631,14 +752,17 @@ class RoutinesScreen extends ConsumerWidget {
                       ),
                     ),
                     IconButton(
+                      tooltip: lang == AppLanguage.th ? 'ปิด' : 'Close',
                       onPressed: () => Navigator.pop(ctx),
                       icon: const Icon(
                         Icons.close_rounded,
                         color: AppColors.textMuted,
                         size: 20,
                       ),
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
                     ),
                   ],
                 ),
@@ -650,15 +774,7 @@ class RoutinesScreen extends ConsumerWidget {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.primary.withValues(alpha: 0.15),
-                          blurRadius: 20,
-                          spreadRadius: 2,
-                        ),
-                      ],
+                      border: Border.all(color: AppColors.border, width: 1),
                     ),
                     child: QrImageView(
                       data: jsonStr,
@@ -1283,8 +1399,8 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
               : (lang == AppLanguage.th
                     ? 'สร้างตารางฝึกใหม่'
                     : 'Create Routine'),
-          style: GoogleFonts.spaceGrotesk(
-            fontSize: 18,
+          style: GoogleFonts.barlowCondensed(
+            fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -1323,8 +1439,8 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                   autofocus: widget.routineToEdit == null,
                   enabled: !_isSaving,
                   textCapitalization: TextCapitalization.words,
-                  style: GoogleFonts.spaceGrotesk(
-                    fontSize: 18,
+                  style: GoogleFonts.barlowCondensed(
+                    fontSize: 20,
                     fontWeight: FontWeight.bold,
                   ),
                   decoration: InputDecoration(
@@ -1345,8 +1461,8 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                           lang == AppLanguage.th
                               ? 'ท่าออกกำลังกายในตาราง'
                               : 'Exercises',
-                          style: GoogleFonts.spaceGrotesk(
-                            fontSize: 14,
+                          style: GoogleFonts.sarabun(
+                            fontSize: 15,
                             fontWeight: FontWeight.bold,
                             color: textMuted,
                           ),
@@ -1520,15 +1636,18 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                                   ),
                                 ),
                                 IconButton(
+                                  tooltip: lang == AppLanguage.th
+                                      ? 'ลบท่า'
+                                      : 'Remove exercise',
                                   icon: const Icon(
                                     Icons.delete_outline_rounded,
                                     size: 20,
-                                    color: Color(0xFFF87171),
+                                    color: AppColors.error,
                                   ),
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(
-                                    minWidth: 36,
-                                    minHeight: 36,
+                                    minWidth: 44,
+                                    minHeight: 44,
                                   ),
                                   onPressed: _isSaving
                                       ? null

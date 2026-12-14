@@ -103,7 +103,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                     ),
                     alignment: Alignment.center,
                     child: const Icon(
-                      Icons.bolt_rounded,
+                      Icons.sports_rounded,
                       color: AppColors.primary,
                       size: 22,
                     ),
@@ -114,24 +114,26 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          lang == AppLanguage.th ? 'LIFT Coach' : 'LIFT Coach',
+                          'LIFT Coach',
                           style: GoogleFonts.barlowCondensed(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
-                            color: const Color(0xFFF2F5EF),
+                            color: AppColors.textPrimary,
                           ),
                         ),
                         Row(
                           children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: const BoxDecoration(
-                                color: AppColors.primary,
-                                shape: BoxShape.circle,
+                            if (state.isLoading) ...[
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
+                              const SizedBox(width: 6),
+                            ],
                             Text(
                               state.isLoading
                                   ? (lang == AppLanguage.th
@@ -139,7 +141,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                                         : 'Analyzing your workout data...')
                                   : (lang == AppLanguage.th
                                         ? 'วิทยาศาสตร์การกีฬา · พร้อมให้คำปรึกษา'
-                                        : 'Sports Science · Active'),
+                                        : 'Sports Science · Ready'),
                               style: GoogleFonts.sarabun(
                                 fontSize: 12,
                                 color: state.isLoading
@@ -182,7 +184,8 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                             FilledButton(
                               onPressed: () => Navigator.pop(ctx, true),
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFFF5A3C),
+                                backgroundColor: AppColors.error,
+                                foregroundColor: AppColors.onError,
                               ),
                               child: Text(
                                 lang == AppLanguage.th ? 'ลบ' : 'Clear',
@@ -308,7 +311,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             // Persistent Quick Diagnostic Chips
             if (!state.isLoading)
               Container(
-                height: 42,
+                height: 44,
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
@@ -317,25 +320,34 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     final text = chips[index];
-                    return GestureDetector(
-                      onTap: () => _sendMessage(text),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          text,
-                          style: GoogleFonts.sarabun(
-                            fontSize: 13,
-                            color: accent,
-                            fontWeight: FontWeight.w500,
+                    return Semantics(
+                      button: true,
+                      label: text,
+                      child: Material(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(22),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(22),
+                          onTap: () => _sendMessage(text),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              text,
+                              style: GoogleFonts.sarabun(
+                                fontSize: 13,
+                                color: accent,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -392,39 +404,44 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                   ),
                   const SizedBox(width: 10),
                   // Send button
-                  GestureDetector(
-                    onTap: state.isLoading
-                        ? null
-                        : () => _sendMessage(_inputController.text),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: state.isLoading
-                            ? AppColors.surfaceElevated
-                            : (_inputController.text.trim().isNotEmpty
-                                  ? accent
-                                  : AppColors.surfaceElevated),
+                  Semantics(
+                    button: true,
+                    label: lang == AppLanguage.th ? 'ส่งข้อความ' : 'Send message',
+                    child: Material(
+                      color: state.isLoading
+                          ? AppColors.surfaceElevated
+                          : (_inputController.text.trim().isNotEmpty
+                                ? accent
+                                : AppColors.surfaceElevated),
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(14),
+                        onTap: state.isLoading
+                            ? null
+                            : () => _sendMessage(_inputController.text),
+                        child: SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Center(
+                            child: state.isLoading
+                                ? SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: accent,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.arrow_upward,
+                                    color: _inputController.text.trim().isNotEmpty
+                                        ? AppColors.onPrimary
+                                        : AppColors.textMuted,
+                                    size: 20,
+                                  ),
+                          ),
+                        ),
                       ),
-                      alignment: Alignment.center,
-                      child: state.isLoading
-                          ? SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: accent,
-                              ),
-                            )
-                          : Icon(
-                              Icons.arrow_upward,
-                              color: _inputController.text.trim().isNotEmpty
-                                  ? AppColors.onPrimary
-                                  : AppColors.textMuted,
-                              size: 20,
-                            ),
                     ),
                   ),
                 ],
@@ -555,7 +572,18 @@ class _AiThinkingBubbleState extends State<_AiThinkingBubble>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
-    )..repeat();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    if (disableAnimations) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override
@@ -590,7 +618,7 @@ class _AiThinkingBubbleState extends State<_AiThinkingBubble>
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  Icons.bolt_rounded,
+                  Icons.sports_rounded,
                   size: 16,
                   color: widget.accent.withValues(alpha: pulse),
                 ),

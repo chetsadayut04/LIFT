@@ -14,8 +14,8 @@ class AppColors {
   static const Color onSecondary = Color(0xFF000000);
 
   // Tertiary Apex Coral / PR Highlights (Sharp Athletic Contrast)
-  static const Color tertiary = Color(0xFFFF4757); // Apex Coral Red
-  static const Color onTertiary = Color(0xFFFFFFFF);
+  static const Color tertiary = Color(0xFFFF6B78); // Apex Coral Red
+  static const Color onTertiary = Color(0xFF000000);
 
   // True OLED Black Canvas & Graphite Telemetry Surfaces (WHOOP / Garmin Pro aesthetic)
   static const Color bg = Color(0xFF000000); // True OLED Black
@@ -32,12 +32,13 @@ class AppColors {
   // High-Legibility Typography (Readable from 2 meters away)
   static const Color textPrimary = Color(0xFFF8FAFC); // Pure Crisp Slate White
   static const Color textSecondary = Color(0xFFCBD5E1); // Bright Silver Slate
-  static const Color textMuted = Color(0xFF717D96); // Refined Technical Slate
+  static const Color textMuted = Color(0xFF94A3B8); // Refined Technical Slate (WCAG AA >= 4.5:1)
 
   // Status & Utility Colors
   static const Color success = Color(0xFFCCFF00); // Athletic Volt Check
-  static const Color error = Color(0xFFFF3B30); // Precision Red
-  static const Color onError = Color(0xFFFFFFFF);
+  static const Color error = Color(0xFFFF5C5C); // Precision Red
+  static const Color onError = Color(0xFF000000);
+  static const Color errorSurface = Color(0xFF2C1010); // Dark error banner surface
   static const Color warning = Color(0xFFF59E0B); // Industrial Amber
   static const Color info = Color(0xFF38BDF8); // Technical Slate Blue
 

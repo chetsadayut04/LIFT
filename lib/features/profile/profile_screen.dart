@@ -126,8 +126,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     Text(
                       lang == AppLanguage.th ? 'แก้ไขส่วนสูง' : 'Edit Height',
-                      style: GoogleFonts.spaceGrotesk(
-                        fontSize: 18,
+                      style: GoogleFonts.barlowCondensed(
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                         color: textPrimary,
                       ),
@@ -936,8 +936,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       lang == AppLanguage.th
                           ? 'บันทึกน้ำหนักตัว'
                           : 'Log Weight',
-                      style: GoogleFonts.spaceGrotesk(
-                        fontSize: 18,
+                      style: GoogleFonts.barlowCondensed(
+                        fontSize: 22,
                         fontWeight: FontWeight.bold,
                         color: textPrimary,
                       ),
@@ -1166,7 +1166,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('👋', style: TextStyle(fontSize: 40)),
+                const Icon(
+                  Icons.logout_rounded,
+                  size: 36,
+                  color: AppColors.error,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   lang == AppLanguage.th ? 'ออกจากระบบ?' : 'Log out?',
@@ -1224,13 +1228,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             await ref.read(authProvider.notifier).signOut();
                           },
                           style: OutlinedButton.styleFrom(
-                            backgroundColor: const Color(
-                              0xFFEF4444,
-                            ).withValues(alpha: 0.15),
+                            backgroundColor: AppColors.error.withValues(
+                              alpha: 0.15,
+                            ),
                             side: BorderSide(
-                              color: const Color(
-                                0xFFEF4444,
-                              ).withValues(alpha: 0.3),
+                              color: AppColors.error.withValues(alpha: 0.3),
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -1241,7 +1243,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             style: GoogleFonts.barlowCondensed(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFFF87171),
+                              color: AppColors.error,
                             ),
                           ),
                         ),
@@ -1479,13 +1481,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     child: Column(
                       children: [
                         // Avatar with Cyber Volt gradient border & edit indicator
-                        GestureDetector(
-                          onTap: () => _showProfileOptionsSheet(
-                            context,
-                            displayName,
-                            avatarUrl,
-                          ),
-                          child: Stack(
+                        Semantics(
+                          button: true,
+                          label: lang == AppLanguage.th
+                              ? 'แก้ไขโปรไฟล์และรูปภาพ'
+                              : 'Edit profile and photo',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(44),
+                            onTap: () => _showProfileOptionsSheet(
+                              context,
+                              displayName,
+                              avatarUrl,
+                            ),
+                            child: Stack(
                             alignment: Alignment.bottomRight,
                             children: [
                               Container(
@@ -1527,6 +1535,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 ),
                               ),
                             ],
+                          ),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -1674,7 +1683,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           const SizedBox(width: 8),
                                           Text(
                                             pr.prKg.display(isLbs),
-                                            style: GoogleFonts.spaceGrotesk(
+                                            style: GoogleFonts.jetBrainsMono(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
                                               color: AppColors.primary,
@@ -1723,7 +1732,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           Expanded(
                             child: _buildSelectorButton(
                               isSelected: lang == AppLanguage.th,
-                              label: '🇹🇭 ภาษาไทย',
+                              label: 'TH · ภาษาไทย',
                               onTap: () => ref
                                   .read(languageProvider.notifier)
                                   .setLanguage(AppLanguage.th),
@@ -1732,7 +1741,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           Expanded(
                             child: _buildSelectorButton(
                               isSelected: lang == AppLanguage.en,
-                              label: '🇬🇧 English',
+                              label: 'EN · English',
                               onTap: () => ref
                                   .read(languageProvider.notifier)
                                   .setLanguage(AppLanguage.en),
@@ -1819,8 +1828,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           lang == AppLanguage.th
                               ? 'ข้อมูลสรีระร่างกาย'
                               : 'Body Metrics',
-                          style: GoogleFonts.spaceGrotesk(
-                            fontSize: 14,
+                          style: GoogleFonts.barlowCondensed(
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: textMuted,
                             letterSpacing: 0.5,
@@ -1832,121 +1841,148 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: GestureDetector(
-                            onTap: () =>
-                                _showEditHeightBottomSheet(_profile?.height),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 18,
-                                horizontal: 16,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
+                          child: Semantics(
+                            button: true,
+                            label: lang == AppLanguage.th
+                                ? 'แก้ไขส่วนสูง'
+                                : 'Edit height',
+                            child: Material(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: AppColors.border,
-                                  width: 1,
+                                onTap: () => _showEditHeightBottomSheet(
+                                  _profile?.height,
                                 ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        lang == AppLanguage.th
-                                            ? 'ส่วนสูง'
-                                            : 'HEIGHT',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: textMuted,
-                                          letterSpacing: 0.8,
-                                        ),
-                                      ),
-                                      Icon(Icons.edit, size: 12, color: accent),
-                                    ],
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 18,
+                                    horizontal: 16,
                                   ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    _profile?.height != null
-                                        ? '${_profile!.height!.toStringAsFixed(1)} cm'
-                                        : (lang == AppLanguage.th
-                                              ? 'ไม่ได้ตั้งค่า'
-                                              : 'Not set'),
-                                    style: GoogleFonts.spaceGrotesk(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      color: textPrimary,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppColors.border,
+                                      width: 1,
                                     ),
                                   ),
-                                ],
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            lang == AppLanguage.th
+                                                ? 'ส่วนสูง'
+                                                : 'HEIGHT',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: textMuted,
+                                              letterSpacing: 0.8,
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.edit,
+                                            size: 12,
+                                            color: accent,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        _profile?.height != null
+                                            ? '${_profile!.height!.toStringAsFixed(1)} cm'
+                                            : (lang == AppLanguage.th
+                                                  ? 'ไม่ได้ตั้งค่า'
+                                                  : 'Not set'),
+                                        style: GoogleFonts.barlowCondensed(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w700,
+                                          color: textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: GestureDetector(
-                            onTap: () => _showEditWeightBottomSheet(
-                              _weightLogs.isNotEmpty
-                                  ? _weightLogs.first.weightKg
-                                  : null,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 18,
-                                horizontal: 16,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
+                          child: Semantics(
+                            button: true,
+                            label: lang == AppLanguage.th
+                                ? 'แก้ไขน้ำหนักตัว'
+                                : 'Edit weight',
+                            child: Material(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: AppColors.border,
-                                  width: 1,
+                                onTap: () => _showEditWeightBottomSheet(
+                                  _weightLogs.isNotEmpty
+                                      ? _weightLogs.first.weightKg
+                                      : null,
                                 ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 18,
+                                    horizontal: 16,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: AppColors.border,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        lang == AppLanguage.th
-                                            ? 'น้ำหนักตัว'
-                                            : 'WEIGHT',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: textMuted,
-                                          letterSpacing: 0.8,
-                                        ),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            lang == AppLanguage.th
+                                                ? 'น้ำหนักตัว'
+                                                : 'WEIGHT',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w700,
+                                              color: textMuted,
+                                              letterSpacing: 0.8,
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.scale,
+                                            size: 12,
+                                            color: accent,
+                                          ),
+                                        ],
                                       ),
-                                      Icon(
-                                        Icons.scale,
-                                        size: 12,
-                                        color: accent,
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        _weightLogs.isNotEmpty
+                                            ? '${(isLbs ? _weightLogs.first.weightKg * kgToLbs : _weightLogs.first.weightKg).toStringAsFixed(1)} ${isLbs ? 'lbs' : 'kg'}'
+                                            : (lang == AppLanguage.th
+                                                  ? 'ไม่ได้ตั้งค่า'
+                                                  : 'Not set'),
+                                        style: GoogleFonts.barlowCondensed(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w700,
+                                          color: textPrimary,
+                                        ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    _weightLogs.isNotEmpty
-                                        ? '${(isLbs ? _weightLogs.first.weightKg * kgToLbs : _weightLogs.first.weightKg).toStringAsFixed(1)} ${isLbs ? 'lbs' : 'kg'}'
-                                        : (lang == AppLanguage.th
-                                              ? 'ไม่ได้ตั้งค่า'
-                                              : 'Not set'),
-                                    style: GoogleFonts.spaceGrotesk(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      color: textPrimary,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -2009,13 +2045,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: AppColors.border, width: 1),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
                       padding: const EdgeInsets.all(6),
                       child: Column(
@@ -2071,63 +2100,78 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ),
                             ),
                           ] else ...[
-                            GestureDetector(
-                              onTap: _feedbackController.text.trim().isEmpty
-                                  ? null
-                                  : _sendFeedbackFromProfile,
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color:
-                                      _feedbackController.text.trim().isNotEmpty
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                              child: Semantics(
+                                button: true,
+                                label: lang == AppLanguage.th
+                                    ? 'ส่งความคิดเห็น'
+                                    : 'Send Feedback',
+                                child: Material(
+                                  color: _feedbackController.text
+                                          .trim()
+                                          .isNotEmpty
                                       ? accent
                                       : AppColors.surfaceElevated,
-                                  border: Border.all(
-                                    color:
-                                        _feedbackController.text
-                                            .trim()
-                                            .isNotEmpty
-                                        ? accent
-                                        : AppColors.border,
-                                  ),
                                   borderRadius: BorderRadius.circular(12),
-                                ),
-                                alignment: Alignment.center,
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.send_rounded,
-                                      size: 15,
-                                      color:
-                                          _feedbackController.text
-                                              .trim()
-                                              .isNotEmpty
-                                          ? AppColors.onPrimary
-                                          : AppColors.textMuted,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      lang == AppLanguage.th
-                                          ? 'ส่งความคิดเห็น'
-                                          : 'Send Feedback',
-                                      style: GoogleFonts.sarabun(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.bold,
-                                        color:
-                                            _feedbackController.text
-                                                .trim()
-                                                .isNotEmpty
-                                            ? AppColors.onPrimary
-                                            : AppColors.textMuted,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: _feedbackController.text
+                                            .trim()
+                                            .isEmpty
+                                        ? null
+                                        : _sendFeedbackFromProfile,
+                                    child: Container(
+                                      constraints: const BoxConstraints(
+                                        minHeight: 46,
+                                      ),
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color: _feedbackController.text
+                                                  .trim()
+                                                  .isNotEmpty
+                                              ? accent
+                                              : AppColors.border,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          Icon(
+                                            Icons.send_rounded,
+                                            size: 15,
+                                            color: _feedbackController.text
+                                                    .trim()
+                                                    .isNotEmpty
+                                                ? AppColors.onPrimary
+                                                : AppColors.textMuted,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            lang == AppLanguage.th
+                                                ? 'ส่งความคิดเห็น'
+                                                : 'Send Feedback',
+                                            style: GoogleFonts.sarabun(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: _feedbackController.text
+                                                      .trim()
+                                                      .isNotEmpty
+                                                  ? AppColors.onPrimary
+                                                  : AppColors.textMuted,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -2148,11 +2192,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   child: OutlinedButton(
                     onPressed: _showLogoutConfirmDialog,
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: const Color(
-                        0xFFEF4444,
-                      ).withValues(alpha: 0.08),
+                      backgroundColor: AppColors.error.withValues(alpha: 0.08),
                       side: BorderSide(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.2),
+                        color: AppColors.error.withValues(alpha: 0.25),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
@@ -2163,7 +2205,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       style: GoogleFonts.barlowCondensed(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFFF87171),
+                        color: AppColors.error,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -2177,7 +2219,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: TextButton(
                   onPressed: _showDeleteAccountDialog,
                   style: TextButton.styleFrom(
-                    foregroundColor: const Color(0xFFFF5A3C),
+                    foregroundColor: AppColors.error,
+                    minimumSize: const Size(44, 44),
                   ),
                   child: Text(
                     lang == AppLanguage.th
@@ -2332,8 +2375,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       children: [
                         Text(
                           lang.tr('weight_history_title'),
-                          style: GoogleFonts.spaceGrotesk(
-                            fontSize: 18,
+                          style: GoogleFonts.barlowCondensed(
+                            fontSize: 22,
                             fontWeight: FontWeight.bold,
                           ),
                         ),

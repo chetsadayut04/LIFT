@@ -127,7 +127,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                         Expanded(
                           child: Text(
                             item.exercise.name,
-                            style: GoogleFonts.spaceGrotesk(
+                            style: GoogleFonts.sarabun(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.2,

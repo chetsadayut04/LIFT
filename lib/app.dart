@@ -89,8 +89,8 @@ class _AppState extends ConsumerState<App> {
                   onTap: () => _onTabChanged(2),
                 ),
                 _TelemetryNavItem(
-                  icon: Icons.bolt_outlined,
-                  selectedIcon: Icons.bolt_rounded,
+                  icon: Icons.sports_outlined,
+                  selectedIcon: Icons.sports_rounded,
                   label: lang.tr('nav_ai'),
                   selected: currentIndex == 3,
                   onTap: () => _onTabChanged(3),
@@ -157,7 +157,7 @@ class _AppState extends ConsumerState<App> {
                           const Icon(
                             Icons.error_outline,
                             size: 40,
-                            color: Colors.redAccent,
+                            color: AppColors.error,
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -167,7 +167,7 @@ class _AppState extends ConsumerState<App> {
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
-                              color: Colors.redAccent,
+                              color: AppColors.error,
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -214,32 +214,48 @@ class _AppState extends ConsumerState<App> {
           onSurface: textPrimary,
         );
 
-    final baseTextTheme = GoogleFonts.spaceGroteskTextTheme(
+    final baseTextTheme = GoogleFonts.sarabunTextTheme(
       ThemeData(brightness: brightness).textTheme,
     ).apply(bodyColor: textPrimary, displayColor: textPrimary);
 
     final textTheme = baseTextTheme.copyWith(
-      bodyLarge: GoogleFonts.inter(
+      displayLarge: GoogleFonts.barlowCondensed(
+        textStyle: baseTextTheme.displayLarge,
+        color: textPrimary,
+      ),
+      displayMedium: GoogleFonts.barlowCondensed(
+        textStyle: baseTextTheme.displayMedium,
+        color: textPrimary,
+      ),
+      headlineLarge: GoogleFonts.barlowCondensed(
+        textStyle: baseTextTheme.headlineLarge,
+        color: textPrimary,
+      ),
+      headlineMedium: GoogleFonts.barlowCondensed(
+        textStyle: baseTextTheme.headlineMedium,
+        color: textPrimary,
+      ),
+      bodyLarge: GoogleFonts.sarabun(
         textStyle: baseTextTheme.bodyLarge,
         color: textPrimary,
       ),
-      bodyMedium: GoogleFonts.inter(
+      bodyMedium: GoogleFonts.sarabun(
         textStyle: baseTextTheme.bodyMedium,
         color: textSecondary,
       ),
-      bodySmall: GoogleFonts.inter(
+      bodySmall: GoogleFonts.sarabun(
         textStyle: baseTextTheme.bodySmall,
         color: textMuted,
       ),
-      labelLarge: GoogleFonts.inter(
+      labelLarge: GoogleFonts.sarabun(
         textStyle: baseTextTheme.labelLarge,
         color: textPrimary,
       ),
-      labelMedium: GoogleFonts.inter(
+      labelMedium: GoogleFonts.sarabun(
         textStyle: baseTextTheme.labelMedium,
         color: textSecondary,
       ),
-      labelSmall: GoogleFonts.inter(
+      labelSmall: GoogleFonts.sarabun(
         textStyle: baseTextTheme.labelSmall,
         color: textMuted,
       ),
@@ -263,11 +279,11 @@ class _AppState extends ConsumerState<App> {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.spaceGrotesk(
+        titleTextStyle: GoogleFonts.barlowCondensed(
           color: textPrimary,
-          fontSize: 18,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
-          letterSpacing: -0.3,
+          letterSpacing: -0.2,
         ),
         iconTheme: const IconThemeData(color: textMuted),
         actionsIconTheme: const IconThemeData(color: textMuted),
@@ -348,7 +364,7 @@ class _AppState extends ConsumerState<App> {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: accent,
-          side: BorderSide(color: border, width: 0.5),
+          side: const BorderSide(color: border, width: 1.0),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -362,14 +378,14 @@ class _AppState extends ConsumerState<App> {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: border, width: 0.5),
+          side: const BorderSide(color: border, width: 1.0),
         ),
-        titleTextStyle: GoogleFonts.spaceGrotesk(
+        titleTextStyle: GoogleFonts.barlowCondensed(
           color: textPrimary,
-          fontSize: 18,
+          fontSize: 22,
           fontWeight: FontWeight.w700,
         ),
-        contentTextStyle: TextStyle(color: textMuted),
+        contentTextStyle: const TextStyle(color: textMuted),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.surfaceElevated,
@@ -404,11 +420,15 @@ class _TelemetryNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = selected ? AppColors.primary : AppColors.textMuted;
     return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        splashColor: AppColors.primary.withValues(alpha: 0.08),
-        highlightColor: Colors.transparent,
-        child: Column(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: AppColors.primary.withValues(alpha: 0.08),
+          highlightColor: Colors.transparent,
+          child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
@@ -436,6 +456,7 @@ class _TelemetryNavItem extends StatelessWidget {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

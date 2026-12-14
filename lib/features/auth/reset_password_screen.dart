@@ -142,14 +142,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 decoration: BoxDecoration(
                   color: surfaceSolid,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: border, width: 0.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+                  border: Border.all(color: border, width: 1.0),
                 ),
                 child: Form(
                   key: _formKey,

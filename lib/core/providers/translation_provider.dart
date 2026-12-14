@@ -79,15 +79,6 @@ const Map<String, Map<AppLanguage, String>> _translations = {
     AppLanguage.th: 'กำลังใช้: ภาษาอังกฤษ (EN)',
     AppLanguage.en: 'Current: English (EN)',
   },
-  'theme_title': {AppLanguage.th: 'ธีมหน้าจอ', AppLanguage.en: 'Screen Theme'},
-  'theme_desc_dark': {
-    AppLanguage.th: 'กำลังใช้: โหมดมืด (Dark)',
-    AppLanguage.en: 'Current: Dark Mode',
-  },
-  'theme_desc_light': {
-    AppLanguage.th: 'กำลังใช้: โหมดสว่าง (Light)',
-    AppLanguage.en: 'Current: Light Mode',
-  },
   'general_info_section': {
     AppLanguage.th: 'ข้อมูลทั่วไป',
     AppLanguage.en: 'General Info',
@@ -155,7 +146,7 @@ const Map<String, Map<AppLanguage, String>> _translations = {
     AppLanguage.th: 'เริ่ม Workout',
     AppLanguage.en: 'Start Workout',
   },
-  'home_continue': {AppLanguage.th: 'ทำต่อ →', AppLanguage.en: 'Continue →'},
+  'home_continue': {AppLanguage.th: 'ทำต่อ', AppLanguage.en: 'Continue'},
   'home_finish': {AppLanguage.th: 'เสร็จ', AppLanguage.en: 'Finish'},
   'home_view_summary': {AppLanguage.th: 'ดูสรุป', AppLanguage.en: 'Summary'},
   'home_edit': {AppLanguage.th: 'แก้ไข', AppLanguage.en: 'Edit'},
@@ -191,8 +182,8 @@ const Map<String, Map<AppLanguage, String>> _translations = {
     AppLanguage.en: 'days streak',
   },
   'home_finished_today_alert': {
-    AppLanguage.th: 'ออกกำลังกายเสร็จสิ้นแล้ววันนี้ 💪',
-    AppLanguage.en: 'Workout finished for today! 💪',
+    AppLanguage.th: 'ออกกำลังกายเสร็จสิ้นแล้ววันนี้',
+    AppLanguage.en: 'Workout finished for today',
   },
 
   // Workout / Exercise Card

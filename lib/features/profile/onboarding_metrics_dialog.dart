@@ -183,19 +183,7 @@ class _OnboardingMetricsDialogState
         decoration: BoxDecoration(
           color: AppColors.surfaceElevated,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: AppColors.border, width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.6),
-              blurRadius: 30,
-              offset: const Offset(0, 10),
-            ),
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              blurRadius: 20,
-              spreadRadius: 2,
-            ),
-          ],
+          border: Border.all(color: AppColors.border, width: 1.0),
         ),
         padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
         child: SingleChildScrollView(

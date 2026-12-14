@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -130,19 +129,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: isError ? AppColors.onError : AppColors.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         backgroundColor: isError
-            ? const Color(0xFF2C1010)
+            ? AppColors.errorSurface
             : AppColors.surfaceElevated,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -151,7 +150,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             color: isError
                 ? AppColors.error.withValues(alpha: 0.4)
                 : accent.withValues(alpha: 0.4),
-            width: 0.5,
+            width: 1.0,
           ),
         ),
         margin: const EdgeInsets.all(16),
@@ -340,8 +339,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final bg = Theme.of(context).scaffoldBackgroundColor;
     final accent = Theme.of(context).colorScheme.primary;
-    const textPrimary = Color(0xFFFFFFFF);
-    const textMuted = Color(0xFF94A3B8);
+    const textPrimary = AppColors.textPrimary;
+    const textMuted = AppColors.textMuted;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final bgCacheWidth = screenWidth > 0 ? (screenWidth * dpr).round() : null;
@@ -471,25 +470,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 48),
 
-                      // Toggle Login/SignUp mode (Glassmorphic)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: AppColors.border,
-                                width: 1.0,
-                              ),
-                            ),
-                            padding: const EdgeInsets.all(4),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: GestureDetector(
+                      // Toggle Login/SignUp mode
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: AppColors.border,
+                            width: 1.0,
+                          ),
+                        ),
+                        padding: const EdgeInsets.all(4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                selected: !_isSignUp,
+                                label: 'เข้าสู่ระบบ',
+                                child: Material(
+                                  color: !_isSignUp ? accent : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(9),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(9),
                                     onTap: () {
                                       if (_isSignUp) {
                                         setState(() {
@@ -502,15 +505,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       }
                                     },
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
+                                      constraints: const BoxConstraints(
+                                        minHeight: 44,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: !_isSignUp
-                                            ? accent
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
+                                      alignment: Alignment.center,
                                       child: Text(
                                         'เข้าสู่ระบบ',
                                         textAlign: TextAlign.center,
@@ -525,8 +523,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ),
                                   ),
                                 ),
-                                Expanded(
-                                  child: GestureDetector(
+                              ),
+                            ),
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                selected: _isSignUp,
+                                label: 'สมัครสมาชิก',
+                                child: Material(
+                                  color: _isSignUp ? accent : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(9),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(9),
                                     onTap: () {
                                       if (!_isSignUp) {
                                         setState(() {
@@ -539,15 +547,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       }
                                     },
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
+                                      constraints: const BoxConstraints(
+                                        minHeight: 44,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: _isSignUp
-                                            ? accent
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
+                                      alignment: Alignment.center,
                                       child: Text(
                                         'สมัครสมาชิก',
                                         textAlign: TextAlign.center,
@@ -562,9 +565,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 24),
@@ -577,31 +580,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             horizontal: 16,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(
-                              0xFF2C1010,
-                            ).withValues(alpha: 0.7),
+                            color: AppColors.errorSurface.withValues(alpha: 0.85),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: const Color(
-                                0xFFFF8A8A,
-                              ).withValues(alpha: 0.35),
+                              color: AppColors.error.withValues(alpha: 0.45),
                               width: 1,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(
-                                  0xFFFF5A3C,
-                                ).withValues(alpha: 0.08),
-                                blurRadius: 12,
-                                spreadRadius: 1,
-                              ),
-                            ],
                           ),
                           child: Row(
                             children: [
                               const Icon(
                                 Icons.error_outline,
-                                color: Color(0xFFFF8A8A),
+                                color: AppColors.error,
                                 size: 20,
                               ),
                               const SizedBox(width: 12),
@@ -609,21 +599,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 child: Text(
                                   _errorMessage!,
                                   style: const TextStyle(
-                                    color: Color(0xFFFFC5C5),
+                                    color: AppColors.textPrimary,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 4),
                               IconButton(
+                                tooltip: 'ปิดข้อความแจ้งเตือน',
                                 icon: const Icon(
                                   Icons.close,
-                                  color: Color(0xFFFF8A8A),
-                                  size: 16,
+                                  color: AppColors.error,
+                                  size: 18,
                                 ),
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(),
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
                                 onPressed: () {
                                   setState(() {
                                     _errorMessage = null;
@@ -746,16 +739,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: 5),
 
-                      // Forgot password (Figma style)
+                      // Forgot password
                       if (!_isSignUp) ...[
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: () => _showForgotPasswordDialog(context),
                             style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 30),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              minimumSize: const Size(44, 44),
                             ),
                             child: Text(
                               'ลืมรหัสผ่าน?',

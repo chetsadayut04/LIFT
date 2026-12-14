@@ -21,18 +21,23 @@ class RoutineWithDetails {
 class RoutineState {
   final List<RoutineWithDetails> routines;
   final bool isLoading;
+  final String? error;
 
   const RoutineState({
     this.routines = const [],
     this.isLoading = false,
+    this.error,
   });
 
   RoutineState copyWith({
     List<RoutineWithDetails>? routines,
     bool? isLoading,
+    String? error,
+    bool clearError = false,
   }) => RoutineState(
         routines: routines ?? this.routines,
         isLoading: isLoading ?? this.isLoading,
+        error: clearError ? null : (error ?? this.error),
       );
 }
 
@@ -44,21 +49,29 @@ class RoutineNotifier extends StateNotifier<RoutineState> {
   }
 
   Future<void> load() async {
-    state = state.copyWith(isLoading: true);
-    final list = await _dao.getRoutines();
-    final List<RoutineWithDetails> detailsList = [];
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final list = await _dao.getRoutines();
+      final List<RoutineWithDetails> detailsList = [];
 
-    for (final r in list) {
-      final exercises = await _dao.getExercisesForRoutine(r.id!);
-      final List<RoutineExerciseWithSets> exWithSets = [];
-      for (final ex in exercises) {
-        final sets = await _dao.getSetsForExercise(ex.id!);
-        exWithSets.add(RoutineExerciseWithSets(exercise: ex, sets: sets));
+      for (final r in list) {
+        final exercises = await _dao.getExercisesForRoutine(r.id!);
+        final List<RoutineExerciseWithSets> exWithSets = [];
+        for (final ex in exercises) {
+          final sets = await _dao.getSetsForExercise(ex.id!);
+          exWithSets.add(RoutineExerciseWithSets(exercise: ex, sets: sets));
+        }
+        detailsList.add(RoutineWithDetails(routine: r, exercises: exWithSets));
       }
-      detailsList.add(RoutineWithDetails(routine: r, exercises: exWithSets));
-    }
 
-    state = state.copyWith(routines: detailsList, isLoading: false);
+      state = state.copyWith(
+        routines: detailsList,
+        isLoading: false,
+        clearError: true,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
   }
 
   Future<void> addRoutine(String name, List<Map<String, dynamic>> exercises) async {

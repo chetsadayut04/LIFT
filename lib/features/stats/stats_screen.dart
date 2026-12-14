@@ -142,6 +142,64 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
         : 0.0;
     final displayMaxVal = isLbs ? maxVal * kgToLbs : maxVal;
 
+    if (state.isLoading && state.weekly == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 80),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: AppColors.primary),
+              const SizedBox(height: 14),
+              Text(
+                lang == AppLanguage.th
+                    ? 'กำลังโหลดสถิติ...'
+                    : 'Loading stats...',
+                style: GoogleFonts.sarabun(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (state.error != null && state.weekly == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 80),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.error_outline,
+                size: 40,
+                color: AppColors.error,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                lang == AppLanguage.th
+                    ? 'ไม่สามารถโหลดสถิติได้'
+                    : 'Failed to load stats',
+                style: GoogleFonts.sarabun(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => ref.read(statsProvider.notifier).load(),
+                child: Text(lang == AppLanguage.th ? 'ลองใหม่' : 'Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -161,38 +219,50 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                     style: GoogleFonts.barlowCondensed(
                       fontSize: 30,
                       fontWeight: FontWeight.w800,
-                      color: const Color(0xFFFFFFFF),
+                      color: AppColors.textPrimary,
                       letterSpacing: -0.5,
                     ),
                   ),
-                  InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const HistoryScreen(),
-                        ),
-                      );
-                    },
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.12),
+                  Semantics(
+                    button: true,
+                    label: lang == AppLanguage.th ? 'ดูประวัติการฝึก' : 'View history',
+                    child: Material(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const HistoryScreen(),
+                            ),
+                          );
+                        },
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Text(
-                        lang == AppLanguage.th ? 'ประวัติ' : 'History',
-                        style: GoogleFonts.sarabun(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            lang == AppLanguage.th ? 'ประวัติ' : 'History',
+                            style: GoogleFonts.sarabun(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -207,30 +277,39 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                   return Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _selectedPeriod = p),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.primary
-                                : AppColors.surface,
+                      child: Semantics(
+                        button: true,
+                        selected: isSelected,
+                        label: p,
+                        child: Material(
+                          color: isSelected
+                              ? AppColors.primary
+                              : AppColors.surface,
+                          borderRadius: BorderRadius.circular(8),
+                          child: InkWell(
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: isSelected
-                                  ? Colors.transparent
-                                  : AppColors.border,
-                            ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            p,
-                            style: GoogleFonts.jetBrainsMono(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: isSelected
-                                  ? AppColors.onPrimary
-                                  : AppColors.textMuted,
+                            onTap: () => setState(() => _selectedPeriod = p),
+                            child: Container(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? Colors.transparent
+                                      : AppColors.border,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                p,
+                                style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: isSelected
+                                      ? AppColors.onPrimary
+                                      : AppColors.textMuted,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -262,7 +341,7 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                 Icon(
                   Icons.fitness_center_outlined,
                   size: 44,
-                  color: const Color(0xFF94A3B8).withValues(alpha: 0.5),
+                  color: AppColors.textMuted.withValues(alpha: 0.5),
                 ),
                 const SizedBox(height: 12),
                 Text(
@@ -272,7 +351,7 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                   style: GoogleFonts.barlowCondensed(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFFFFFFFF),
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -282,7 +361,7 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                       : 'Add exercises and record workout sessions to see PR trend charts and personal records here.',
                   style: GoogleFonts.sarabun(
                     fontSize: 13,
-                    color: const Color(0xFF94A3B8),
+                    color: AppColors.textMuted,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -322,55 +401,69 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                           ),
                           const SizedBox(height: 6),
                           // Searchable Exercise Selector Sheet (handles 20+ exercises cleanly)
-                          InkWell(
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () async {
-                              final picked = await showExerciseSelectorSheet(
-                                context,
-                                exercises: exercises,
-                                selectedName: selectedEx,
-                                isThai: lang == AppLanguage.th,
-                              );
-                              if (picked != null && mounted) {
-                                setState(() => _currentExercise = picked);
-                                ref
-                                    .read(statsProvider.notifier)
-                                    .selectExercise(picked);
-                              }
-                            },
-                            child: Container(
-                              height: 38,
-                              constraints: const BoxConstraints(maxWidth: 240),
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              decoration: BoxDecoration(
-                                color: AppColors.surfaceElevated,
+                          Semantics(
+                            button: true,
+                            label: lang == AppLanguage.th
+                                ? 'เลือกท่าออกกำลังกาย $selectedEx'
+                                : 'Select exercise $selectedEx',
+                            child: Material(
+                              color: AppColors.surfaceElevated,
+                              borderRadius: BorderRadius.circular(10),
+                              child: InkWell(
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: AppColors.primary.withValues(alpha: 0.35),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      selectedEx,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.sarabun(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: AppColors.textPrimary,
+                                onTap: () async {
+                                  final picked = await showExerciseSelectorSheet(
+                                    context,
+                                    exercises: exercises,
+                                    selectedName: selectedEx,
+                                    isThai: lang == AppLanguage.th,
+                                  );
+                                  if (picked != null && mounted) {
+                                    setState(() => _currentExercise = picked);
+                                    ref
+                                        .read(statsProvider.notifier)
+                                        .selectExercise(picked);
+                                  }
+                                },
+                                child: Container(
+                                  height: 44,
+                                  constraints: const BoxConstraints(maxWidth: 240),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.35,
                                       ),
+                                      width: 1,
                                     ),
                                   ),
-                                  const Icon(
-                                    Icons.search_rounded,
-                                    color: AppColors.primary,
-                                    size: 16,
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          selectedEx,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.sarabun(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      const Icon(
+                                        Icons.search_rounded,
+                                        color: AppColors.primary,
+                                        size: 16,
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -395,7 +488,7 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                               : 'MAX ($unit)',
                           style: GoogleFonts.sarabun(
                             fontSize: 11,
-                            color: const Color(0xFF94A3B8),
+                            color: AppColors.textMuted,
                           ),
                         ),
                       ],
@@ -439,10 +532,10 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                   lang == AppLanguage.th
                       ? 'สถิติส่วนตัว (PR · ${state.exercisePrs.length} ท่า)'
                       : 'PERSONAL RECORDS (${state.exercisePrs.length})',
-                  style: GoogleFonts.barlowCondensed(
+                      style: GoogleFonts.barlowCondensed(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF94A3B8),
+                    color: AppColors.textMuted,
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -1129,8 +1222,8 @@ class _CalendarCard extends StatelessWidget {
                     children: [
                       Text(
                         monthLabel,
-                        style: GoogleFonts.spaceGrotesk(
-                          fontSize: 13,
+                        style: GoogleFonts.barlowCondensed(
+                          fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: Theme.of(context).textTheme.bodyLarge?.color,
                         ),
@@ -1244,16 +1337,6 @@ class _CalendarCard extends StatelessWidget {
                                             ).colorScheme.outline,
                                             width: 1,
                                           )
-                                        : null,
-                                    boxShadow: isWorked
-                                        ? [
-                                            BoxShadow(
-                                              color: accent.withValues(
-                                                alpha: 0.35,
-                                              ),
-                                              blurRadius: 8,
-                                            ),
-                                          ]
                                         : null,
                                   ),
                                   child: Center(
@@ -1646,18 +1729,19 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(
               lang == AppLanguage.th ? 'ยกเลิก' : 'Cancel',
-              style: GoogleFonts.sarabun(color: const Color(0xFF94A3B8)),
+              style: GoogleFonts.sarabun(color: AppColors.textMuted),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onError,
             ),
             child: Text(
               lang == AppLanguage.th ? 'ลบประวัติ' : 'Delete',
               style: GoogleFonts.sarabun(
-                color: Colors.white,
+                color: AppColors.onError,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -1690,7 +1774,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
         border: Border(
           top: BorderSide(
             color: Theme.of(context).colorScheme.outline,
-            width: 0.5,
+            width: 1.0,
           ),
         ),
       ),
@@ -1746,7 +1830,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                   IconButton(
                     onPressed: () => _deleteSession(context, lang),
                     icon: const Icon(Icons.delete_outline_rounded),
-                    color: const Color(0xFFEF4444),
+                    color: AppColors.error,
                     tooltip: lang == AppLanguage.th
                         ? 'ลบประวัติวันนี้'
                         : 'Delete Day Session',

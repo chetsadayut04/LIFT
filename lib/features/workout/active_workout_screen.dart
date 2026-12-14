@@ -457,7 +457,7 @@ class _ExerciseCard extends ConsumerWidget {
                                   ex.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.spaceGrotesk(
+                                  style: GoogleFonts.sarabun(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -0.2,
@@ -670,8 +670,8 @@ class _ExerciseCard extends ConsumerWidget {
                             setDisplayNumber = workingIdx;
                           }
                           final prevStr = prevSet != null
-                              ? '${prevSet.weight.display(isLbs)} × ${prevSet.reps}'
-                              : '—';
+                              ? '${prevSet.weight.display(isLbs)} x ${prevSet.reps}'
+                              : '-';
 
                           return Container(
                             margin: const EdgeInsets.symmetric(vertical: 3),
@@ -757,8 +757,8 @@ class _ExerciseCard extends ConsumerWidget {
                                     children: [
                                       Text(
                                         s.weightKg.display(isLbs),
-                                        style: GoogleFonts.spaceGrotesk(
-                                          fontSize: 15,
+                                        style: GoogleFonts.jetBrainsMono(
+                                          fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                           color: s.isWarmup
                                               ? textSec
@@ -798,8 +798,8 @@ class _ExerciseCard extends ConsumerWidget {
                                   child: Text(
                                     '${s.reps}',
                                     textAlign: TextAlign.center,
-                                    style: GoogleFonts.spaceGrotesk(
-                                      fontSize: 15,
+                                    style: GoogleFonts.jetBrainsMono(
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                       color:
                                           s.isWarmup ? textSec : textPrimary,

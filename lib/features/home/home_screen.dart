@@ -87,11 +87,65 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(homeProvider);
+    final lang = ref.watch(languageProvider);
     return Scaffold(
       body: SafeArea(
         child: state.isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : _HomeBody(state: state),
+            ? Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator(color: AppColors.primary),
+                    const SizedBox(height: 14),
+                    Text(
+                      lang == AppLanguage.th
+                          ? 'กำลังโหลดข้อมูลการฝึก...'
+                          : 'Loading workout data...',
+                      style: GoogleFonts.sarabun(
+                        fontSize: 13,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : state.error != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            size: 40,
+                            color: AppColors.error,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            lang == AppLanguage.th
+                                ? 'ไม่สามารถโหลดข้อมูลการฝึกได้'
+                                : 'Failed to load workout data',
+                            style: GoogleFonts.sarabun(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: () =>
+                                ref.read(homeProvider.notifier).load(),
+                            child: Text(
+                              lang == AppLanguage.th ? 'ลองใหม่' : 'Retry',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : _HomeBody(state: state),
       ),
     );
   }
@@ -281,7 +335,7 @@ class _HomeBody extends ConsumerWidget {
                               ],
                             ),
                             const SizedBox(height: 14),
-                            _PulsingWorkoutProgress(state: state),
+                            _WorkoutProgressBar(state: state),
                             if (state.todayVolume > 0) ...[
                               const SizedBox(height: 10),
                               _VolumeSummaryRow(state: state, isLbs: isLbs),
@@ -591,8 +645,8 @@ class _HomeBody extends ConsumerWidget {
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
-              backgroundColor: const Color(0xFF1A0800),
-              foregroundColor: const Color(0xFFFF5A3C),
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onError,
             ),
             child: Text(lang.tr('home_finish')),
           ),
@@ -826,7 +880,7 @@ class _WorkoutNameDialogState extends ConsumerState<_WorkoutNameDialog> {
     final border = Theme.of(context).colorScheme.outline;
     final surface =
         Theme.of(context).inputDecorationTheme.fillColor ??
-        const Color(0xFF15181A);
+        AppColors.inputBg;
 
     return AlertDialog(
       title: Text(lang.tr('dialog_program_title')),
@@ -951,7 +1005,7 @@ class _VolumeSummaryRow extends ConsumerWidget {
       final pct = (state.todayVolume - last) / last * 100;
       final sign = pct >= 0 ? '+' : '';
       changeStr = '$sign${pct.toStringAsFixed(1)}%';
-      changeColor = pct >= 0 ? accent : const Color(0xFFFF5A3C);
+      changeColor = pct >= 0 ? accent : AppColors.error;
     }
 
     return Column(
@@ -1035,7 +1089,6 @@ class _ExerciseListState extends ConsumerState<_ExerciseList> {
     }
 
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final accent = theme.colorScheme.primary;
     const initialCap = 4;
     final hasOverflow = exercises.length > initialCap;
@@ -1083,7 +1136,7 @@ class _ExerciseListState extends ConsumerState<_ExerciseList> {
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.surface : const Color(0xFFF1F5F0),
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: AppColors.border, width: 1.0),
           ),
@@ -1121,7 +1174,7 @@ class _ExerciseListState extends ConsumerState<_ExerciseList> {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFFF5A3C),
+                              color: AppColors.tertiary,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Text(
@@ -1129,7 +1182,7 @@ class _ExerciseListState extends ConsumerState<_ExerciseList> {
                               style: TextStyle(
                                 fontSize: 9,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF1A0800),
+                                color: AppColors.onTertiary,
                               ),
                             ),
                           ),
@@ -1211,16 +1264,20 @@ class _ConsistencyCalendar extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFF9F1C).withValues(alpha: 0.15),
+                  color: AppColors.warning.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: const Color(0xFFFF9F1C).withValues(alpha: 0.35),
+                    color: AppColors.warning.withValues(alpha: 0.35),
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('🔥', style: TextStyle(fontSize: 11)),
+                    const Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 13,
+                      color: AppColors.warning,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       lang == AppLanguage.th
@@ -1229,7 +1286,7 @@ class _ConsistencyCalendar extends ConsumerWidget {
                       style: GoogleFonts.barlowCondensed(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFFFF9F1C),
+                        color: AppColors.warning,
                       ),
                     ),
                   ],
@@ -1708,36 +1765,21 @@ class _RoutinesCarousel extends ConsumerWidget {
     final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.white;
 
     final gradientList = const [
-      LinearGradient(
-        colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      LinearGradient(
-        colors: [Color(0xFFF97316), Color(0xFFEF4444)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
+      AppColors.cardGradient,
       LinearGradient(
         colors: [AppColors.primary, AppColors.primaryVariant],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
-      LinearGradient(
-        colors: [Color(0xFF8B5CF6), Color(0xFFD946EF)],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
+      AppColors.cyanGradient,
     ];
 
     if (routineState.routines.isEmpty) {
       return Container(
         height: 140,
         decoration: BoxDecoration(
-          color: theme.brightness == Brightness.dark
-              ? AppColors.surface
-              : const Color(0xFFF1F5F0),
-          border: Border.all(color: theme.colorScheme.outline, width: 0.5),
+          color: AppColors.surface,
+          border: Border.all(color: theme.colorScheme.outline, width: 1.0),
           borderRadius: BorderRadius.circular(16),
         ),
         padding: const EdgeInsets.all(20),
@@ -1789,13 +1831,7 @@ class _RoutinesCarousel extends ConsumerWidget {
             width: 220,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              border: Border.all(color: AppColors.border, width: 1.0),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
@@ -1846,7 +1882,7 @@ class _RoutinesCarousel extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: Colors.white24,
-                                  width: 0.5,
+                                  width: 1.0,
                                 ),
                               ),
                               child: Text(
@@ -1861,13 +1897,19 @@ class _RoutinesCarousel extends ConsumerWidget {
                               ),
                             ),
                             IconButton(
+                              tooltip: lang == AppLanguage.th
+                                  ? 'เริ่มฝึก ${routine.name}'
+                                  : 'Start ${routine.name}',
                               icon: const Icon(
                                 Icons.play_circle_fill,
                                 color: Colors.white,
                                 size: 30,
                               ),
                               padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
                               onPressed: () async {
                                 if (ref.read(activeWorkoutProvider).isLoading) return;
                                 await ref
@@ -1893,8 +1935,8 @@ class _RoutinesCarousel extends ConsumerWidget {
                         const Spacer(),
                         Text(
                           routine.name,
-                          style: GoogleFonts.spaceGrotesk(
-                            fontSize: 18,
+                          style: GoogleFonts.barlowCondensed(
+                            fontSize: 20,
                             fontWeight: FontWeight.bold,
                             color: Colors.white,
                             height: 1.1,
@@ -1926,41 +1968,30 @@ class _RoutinesCarousel extends ConsumerWidget {
   }
 }
 
-// ─── Pulsing Workout Progress Indicator Widget ────────────────────────────────
+// ─── Workout Progress Bar Widget ─────────────────────────────────────────
 
-class _PulsingWorkoutProgress extends StatefulWidget {
+class _WorkoutProgressBar extends StatelessWidget {
   final HomeState state;
-  const _PulsingWorkoutProgress({required this.state});
+  const _WorkoutProgressBar({required this.state});
 
-  @override
-  State<_PulsingWorkoutProgress> createState() =>
-      _PulsingWorkoutProgressState();
-}
-
-class _PulsingWorkoutProgressState extends State<_PulsingWorkoutProgress>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..repeat(reverse: true);
-    _animation = Tween<double>(begin: 0.3, end: 1.0).animate(_controller);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  double _computeProgress() {
+    if (state.isFinishedToday) return 1.0;
+    if (state.lastSessionVolume > 0 && state.todayVolume > 0) {
+      return (state.todayVolume / state.lastSessionVolume).clamp(0.05, 1.0);
+    }
+    if (state.todayExercises.isNotEmpty) {
+      final completed =
+          state.todayExercises.where((e) => e.setCount > 0).length;
+      return (completed / state.todayExercises.length).clamp(0.05, 1.0);
+    }
+    return 0.0;
   }
 
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final progress = _computeProgress();
 
     return Container(
       height: 3,
@@ -1969,16 +2000,15 @@ class _PulsingWorkoutProgressState extends State<_PulsingWorkoutProgress>
         color: accent.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(2),
       ),
-      child: FadeTransition(
-        opacity: _animation,
-        child: FractionallySizedBox(
-          alignment: Alignment.centerLeft,
-          widthFactor: 0.6, // Matching figma (60% width)
-          child: Container(
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: BorderRadius.circular(2),
-            ),
+      child: AnimatedFractionallySizedBox(
+        duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+        alignment: Alignment.centerLeft,
+        widthFactor: progress,
+        child: Container(
+          decoration: BoxDecoration(
+            color: accent,
+            borderRadius: BorderRadius.circular(2),
           ),
         ),
       ),

@@ -19,6 +19,7 @@ class HomeState {
   final List<ExerciseSummary> todayExercises;
   final int streak;
   final bool isLoading;
+  final String? error;
   final String? sessionName;
   final int? sessionStartedAt;
   final int? sessionFinishedAt;
@@ -34,6 +35,7 @@ class HomeState {
     this.todayExercises = const [],
     this.streak = 0,
     this.isLoading = true,
+    this.error,
     this.sessionName,
     this.sessionStartedAt,
     this.sessionFinishedAt,
@@ -102,8 +104,8 @@ class HomeNotifier extends StateNotifier<HomeState> {
         finishedDates: finishedDates,
         weeklyVolumePerDay: results[6] as Map<String, double>,
       );
-    } catch (_) {
-      state = const HomeState(isLoading: false);
+    } catch (e) {
+      state = HomeState(isLoading: false, error: e.toString());
     }
   }
 

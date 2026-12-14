@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/theme/app_colors.dart';
 import 'rest_timer_provider.dart';
 
 class RestTimerBottomSheet extends ConsumerWidget {
@@ -81,14 +82,14 @@ class RestTimerBottomSheet extends ConsumerWidget {
                   ),
                   Text(
                     isDone ? 'GO!' : timeStr,
-                    style: GoogleFonts.spaceGrotesk(
-                      fontSize: 42,
+                    style: GoogleFonts.jetBrainsMono(
+                      fontSize: 38,
                       fontWeight: FontWeight.w800,
                       letterSpacing: -1.5,
                       color: isDone
                           ? accent
                           : isCountdownWarning
-                              ? const Color(0xFFFF9F1C)
+                              ? AppColors.warning
                               : isReady
                                   ? textMuted
                                   : textPrimary,

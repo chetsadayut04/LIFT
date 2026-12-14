@@ -24,6 +24,7 @@ class WeeklyStats {
 
 class StatsState {
   final bool isLoading;
+  final String? error;
   final WeeklyStats? weekly;
   final int thisWeekSets;
   final int lastWeekSets;
@@ -38,6 +39,7 @@ class StatsState {
 
   const StatsState({
     this.isLoading = true,
+    this.error,
     this.weekly,
     this.thisWeekSets = 0,
     this.lastWeekSets = 0,
@@ -53,6 +55,8 @@ class StatsState {
 
   StatsState copyWith({
     bool? isLoading,
+    String? error,
+    bool clearError = false,
     WeeklyStats? weekly,
     int? thisWeekSets,
     int? lastWeekSets,
@@ -67,6 +71,7 @@ class StatsState {
   }) =>
       StatsState(
         isLoading: isLoading ?? this.isLoading,
+        error: clearError ? null : (error ?? this.error),
         weekly: weekly ?? this.weekly,
         thisWeekSets: thisWeekSets ?? this.thisWeekSets,
         lastWeekSets: lastWeekSets ?? this.lastWeekSets,
@@ -91,70 +96,79 @@ class StatsNotifier extends StateNotifier<StatsState> {
   final _sessionDao = SessionDao();
 
   Future<void> load() async {
-    state = state.copyWith(isLoading: true);
-    final now = DateTime.now();
-    final thisMonday = now.subtract(Duration(days: now.weekday - 1));
-    final lastMonday = thisMonday.subtract(const Duration(days: 7));
-    final thisSunday = thisMonday.add(const Duration(days: 6));
-    final lastSunday = lastMonday.add(const Duration(days: 6));
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final now = DateTime.now();
+      final thisMonday = now.subtract(Duration(days: now.weekday - 1));
+      final lastMonday = thisMonday.subtract(const Duration(days: 7));
+      final thisSunday = thisMonday.add(const Duration(days: 6));
+      final lastSunday = lastMonday.add(const Duration(days: 6));
 
-    final thisWeekVol = await _setDao.getTotalVolumeByDateRange(
-        _fmt(thisMonday), _fmt(thisSunday));
-    final lastWeekVol = await _setDao.getTotalVolumeByDateRange(
-        _fmt(lastMonday), _fmt(lastSunday));
-    final thisWeekPerEx = await _setDao.getVolumePerExerciseByDateRange(
-        _fmt(thisMonday), _fmt(thisSunday));
-    final lastWeekPerEx = await _setDao.getVolumePerExerciseByDateRange(
-        _fmt(lastMonday), _fmt(lastSunday));
+      final thisWeekVol = await _setDao.getTotalVolumeByDateRange(
+          _fmt(thisMonday), _fmt(thisSunday));
+      final lastWeekVol = await _setDao.getTotalVolumeByDateRange(
+          _fmt(lastMonday), _fmt(lastSunday));
+      final thisWeekPerEx = await _setDao.getVolumePerExerciseByDateRange(
+          _fmt(thisMonday), _fmt(thisSunday));
+      final lastWeekPerEx = await _setDao.getVolumePerExerciseByDateRange(
+          _fmt(lastMonday), _fmt(lastSunday));
 
-    final names = await _exerciseDao.getAllNames();
+      final names = await _exerciseDao.getAllNames();
 
-    final thisWeekDailyMap = await _setDao.getVolumePerDay(_fmt(thisMonday), _fmt(thisSunday));
-    final lastWeekDailyMap = await _setDao.getVolumePerDay(_fmt(lastMonday), _fmt(lastSunday));
-    final workoutDates = await _sessionDao.getAllDates(); // all sessions for calendar
-    final thisWeekSets = await _setDao.getTotalSetsByDateRange(_fmt(thisMonday), _fmt(thisSunday));
-    final lastWeekSets = await _setDao.getTotalSetsByDateRange(_fmt(lastMonday), _fmt(lastSunday));
-    final exercisePrs = await _setDao.getAllExercisePrs();
+      final thisWeekDailyMap = await _setDao.getVolumePerDay(_fmt(thisMonday), _fmt(thisSunday));
+      final lastWeekDailyMap = await _setDao.getVolumePerDay(_fmt(lastMonday), _fmt(lastSunday));
+      final workoutDates = await _sessionDao.getAllDates(); // all sessions for calendar
+      final thisWeekSets = await _setDao.getTotalSetsByDateRange(_fmt(thisMonday), _fmt(thisSunday));
+      final lastWeekSets = await _setDao.getTotalSetsByDateRange(_fmt(lastMonday), _fmt(lastSunday));
+      final exercisePrs = await _setDao.getAllExercisePrs();
 
-    state = state.copyWith(
-      isLoading: false,
-      weekly: WeeklyStats(
-        thisWeekVolume: thisWeekVol,
-        lastWeekVolume: lastWeekVol,
-        thisWeekPerExercise: thisWeekPerEx,
-        lastWeekPerExercise: lastWeekPerEx,
-      ),
-      thisWeekSets: thisWeekSets,
-      lastWeekSets: lastWeekSets,
-      exerciseNames: names,
-      thisWeekDaily: List.generate(
-          7, (i) => thisWeekDailyMap[_fmt(thisMonday.add(Duration(days: i)))] ?? 0.0),
-      lastWeekDaily: List.generate(
-          7, (i) => lastWeekDailyMap[_fmt(lastMonday.add(Duration(days: i)))] ?? 0.0),
-      workoutDates: workoutDates,
-      exercisePrs: exercisePrs,
-    );
+      state = state.copyWith(
+        isLoading: false,
+        clearError: true,
+        weekly: WeeklyStats(
+          thisWeekVolume: thisWeekVol,
+          lastWeekVolume: lastWeekVol,
+          thisWeekPerExercise: thisWeekPerEx,
+          lastWeekPerExercise: lastWeekPerEx,
+        ),
+        thisWeekSets: thisWeekSets,
+        lastWeekSets: lastWeekSets,
+        exerciseNames: names,
+        thisWeekDaily: List.generate(
+            7, (i) => thisWeekDailyMap[_fmt(thisMonday.add(Duration(days: i)))] ?? 0.0),
+        lastWeekDaily: List.generate(
+            7, (i) => lastWeekDailyMap[_fmt(lastMonday.add(Duration(days: i)))] ?? 0.0),
+        workoutDates: workoutDates,
+        exercisePrs: exercisePrs,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
   }
 
   Future<void> selectExercise(String name) async {
-    state = state.copyWith(selectedExercise: name, isLoading: true);
-    final latestDate = await _setDao.getLatestDateForExercise(name);
-    final anchor = latestDate ?? DateTime.now();
-    // Go back 6 weeks from anchor, then collect each day with data
-    final anchorMonday = anchor.subtract(Duration(days: anchor.weekday - 1));
-    final fromDate = anchorMonday.subtract(const Duration(days: 41)); // 6 weeks back
-    final toDate = anchorMonday.add(const Duration(days: 6));
-    final from = _fmt(fromDate);
-    final to = _fmt(toDate);
-    final volPerDayF = _setDao.getVolumePerDayForExercise(name, from, to);
-    final maxPerDayF = _setDao.getMaxWeightPerDayForExercise(name, from, to);
-    final volPerDay = await volPerDayF;
-    final maxPerDay = await maxPerDayF;
+    state = state.copyWith(selectedExercise: name, isLoading: true, clearError: true);
+    try {
+      final latestDate = await _setDao.getLatestDateForExercise(name);
+      final anchor = latestDate ?? DateTime.now();
+      // Go back 6 weeks from anchor, then collect each day with data
+      final anchorMonday = anchor.subtract(Duration(days: anchor.weekday - 1));
+      final fromDate = anchorMonday.subtract(const Duration(days: 41)); // 6 weeks back
+      final toDate = anchorMonday.add(const Duration(days: 6));
+      final from = _fmt(fromDate);
+      final to = _fmt(toDate);
+      final volPerDayF = _setDao.getVolumePerDayForExercise(name, from, to);
+      final maxPerDayF = _setDao.getMaxWeightPerDayForExercise(name, from, to);
+      final volPerDay = await volPerDayF;
+      final maxPerDay = await maxPerDayF;
 
-    final sortedKeys = ({...volPerDay.keys, ...maxPerDay.keys}.toList()..sort());
-    final history = sortedKeys.map((d) => (dateStr: d, volume: volPerDay[d] ?? 0.0)).toList();
-    final maxHistory = sortedKeys.map((d) => (dateStr: d, maxWeight: maxPerDay[d] ?? 0.0)).toList();
-    state = state.copyWith(isLoading: false, exerciseHistory: history, maxWeightHistory: maxHistory);
+      final sortedKeys = ({...volPerDay.keys, ...maxPerDay.keys}.toList()..sort());
+      final history = sortedKeys.map((d) => (dateStr: d, volume: volPerDay[d] ?? 0.0)).toList();
+      final maxHistory = sortedKeys.map((d) => (dateStr: d, maxWeight: maxPerDay[d] ?? 0.0)).toList();
+      state = state.copyWith(isLoading: false, clearError: true, exerciseHistory: history, maxWeightHistory: maxHistory);
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
   }
 
   /// Returns [(exerciseName, sets)] for a given date, or empty if no session.
