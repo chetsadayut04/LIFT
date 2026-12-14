@@ -939,30 +939,113 @@ class RoutinesScreen extends ConsumerWidget {
                 hasScanned = true;
                 final raw = barcodes.first.rawValue!;
                 try {
+                  if (raw.length > 32768) {
+                    throw const FormatException('QR payload too large');
+                  }
                   final decoded = jsonDecode(raw) as Map<String, dynamic>;
-                  final name = decoded['name'] as String;
-                  final exJson = decoded['exercises'] as List<dynamic>;
+                  final rawName = decoded['name'];
+                  if (rawName is! String) {
+                    throw const FormatException('Invalid routine name');
+                  }
+                  final name = rawName.trim();
+                  if (name.isEmpty || name.length > 100) {
+                    throw const FormatException('Invalid routine name length');
+                  }
+
+                  final exJson = decoded['exercises'];
+                  if (exJson is! List || exJson.isEmpty || exJson.length > 30) {
+                    throw const FormatException('Invalid exercises list');
+                  }
 
                   final List<Map<String, dynamic>> exercises = [];
                   for (final item in exJson) {
-                    final exMap = item as Map<String, dynamic>;
-                    final setsJson = exMap['sets'] as List<dynamic>;
+                    if (item is! Map<String, dynamic>) {
+                      throw const FormatException('Invalid exercise item');
+                    }
+                    final rawExName = item['name'];
+                    if (rawExName is! String) {
+                      throw const FormatException('Invalid exercise name');
+                    }
+                    final exName = rawExName.trim();
+                    if (exName.isEmpty || exName.length > 100) {
+                      throw const FormatException('Invalid exercise name length');
+                    }
+
+                    final setsJson = item['sets'];
+                    if (setsJson is! List || setsJson.length > 20) {
+                      throw const FormatException('Invalid sets list');
+                    }
 
                     final List<Map<String, dynamic>> sets = [];
                     for (final s in setsJson) {
-                      final sMap = s as Map<String, dynamic>;
+                      if (s is! Map<String, dynamic>) {
+                        throw const FormatException('Invalid set item');
+                      }
+                      final rawWeight = s['weight_kg'];
+                      final weight = rawWeight is num
+                          ? rawWeight.toDouble()
+                          : 0.0;
+                      if (!weight.isFinite || weight < 0.0 || weight > 1000.0) {
+                        throw const FormatException('Invalid weight value');
+                      }
+
+                      final rawReps = s['reps'];
+                      final reps = rawReps is int
+                          ? rawReps
+                          : (rawReps is num ? rawReps.toInt() : 10);
+                      if (reps < 1 || reps > 500) {
+                        throw const FormatException('Invalid reps value');
+                      }
+
+                      final isWarmup = s['is_warmup'] is bool
+                          ? s['is_warmup'] as bool
+                          : false;
+
                       sets.add({
-                        'weight_kg':
-                            (sMap['weight_kg'] as num?)?.toDouble() ?? 0.0,
-                        'reps': sMap['reps'] as int? ?? 10,
-                        'is_warmup': sMap['is_warmup'] as bool? ?? false,
+                        'weight_kg': weight,
+                        'reps': reps,
+                        'is_warmup': isWarmup,
                       });
                     }
 
                     exercises.add({
-                      'name': exMap['name'] as String,
+                      'name': exName,
                       'sets': sets,
                     });
+                  }
+
+                  if (!context.mounted) return;
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(
+                        lang == AppLanguage.th
+                            ? 'ยืนยันการนำเข้าตารางฝึก'
+                            : 'Confirm Routine Import',
+                      ),
+                      content: Text(
+                        lang == AppLanguage.th
+                            ? 'ต้องการนำเข้า "$name" (${exercises.length} ท่า) หรือไม่?'
+                            : 'Import "$name" (${exercises.length} exercises)?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: Text(lang.tr('btn_cancel')),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text(
+                            lang == AppLanguage.th ? 'นำเข้า' : 'Import',
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  if (confirmed != true) {
+                    if (context.mounted) Navigator.pop(context);
+                    return;
                   }
 
                   await ref
@@ -981,7 +1064,7 @@ class RoutinesScreen extends ConsumerWidget {
                     );
                     Navigator.pop(context); // Pop scanner
                   }
-                } catch (e) {
+                } catch (_) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -990,7 +1073,7 @@ class RoutinesScreen extends ConsumerWidget {
                               ? 'สแกนล้มเหลว: รูปแบบ QR Code ไม่ถูกต้อง'
                               : 'Scan failed: Invalid QR Code format',
                         ),
-                        backgroundColor: Colors.redAccent,
+                        backgroundColor: AppColors.error,
                       ),
                     );
                     Navigator.pop(context); // Pop scanner

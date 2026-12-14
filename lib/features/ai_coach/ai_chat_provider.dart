@@ -243,12 +243,9 @@ $routinesStr
           errStr.contains("temporarily unavailable")) {
         userFriendlyMessage =
             "ขณะนี้โมเดล AI กำลังมีผู้ใช้งานเป็นจำนวนมาก กรุณารอประมาณ 5-10 วินาที แล้วลองกดส่งใหม่อีกครั้งครับ";
-      } else if (errStr.contains("gemini_api_key")) {
-        userFriendlyMessage =
-            "ยังไม่ได้ตั้งค่า GEMINI_API_KEY บนเซิร์ฟเวอร์ Edge Function กรุณาตรวจสอบ Environment Variable ใน Supabase";
       } else {
         userFriendlyMessage =
-            "เกิดข้อผิดพลาดในการเชื่อมต่อโค้ช AI: $e\nกรุณาตรวจสอบว่าเซิร์ฟเวอร์ Edge Function ทำงานปกติและตั้งค่า GEMINI_API_KEY เรียบร้อยแล้ว";
+            "ไม่สามารถเชื่อมต่อโค้ช AI ได้ในขณะนี้ กรุณาลองใหม่อีกครั้งภายหลังครับ";
       }
 
       final errorMessage = ChatMessage(

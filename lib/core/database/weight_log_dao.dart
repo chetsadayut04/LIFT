@@ -39,7 +39,11 @@ class WeightLogDao {
     if (user == null) throw Exception("User not authenticated");
 
     // Delete remote
-    await _supabase.from('weight_logs').delete().eq('id', id);
+    await _supabase
+        .from('weight_logs')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // Delete local cache
     final db = await DatabaseHelper.database;

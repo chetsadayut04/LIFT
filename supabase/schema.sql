@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS public.routines (
 
 ALTER TABLE public.routines ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage their own routines" ON public.routines;
 CREATE POLICY "Users can manage their own routines"
   ON public.routines FOR ALL
   USING (auth.uid() = user_id)
@@ -33,6 +34,7 @@ CREATE TABLE IF NOT EXISTS public.routine_exercises (
 
 ALTER TABLE public.routine_exercises ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage their own routine exercises" ON public.routine_exercises;
 CREATE POLICY "Users can manage their own routine exercises"
   ON public.routine_exercises FOR ALL
   USING (auth.uid() = user_id)
@@ -53,6 +55,7 @@ CREATE TABLE IF NOT EXISTS public.routine_sets (
 
 ALTER TABLE public.routine_sets ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage their own routine sets" ON public.routine_sets;
 CREATE POLICY "Users can manage their own routine sets"
   ON public.routine_sets FOR ALL
   USING (auth.uid() = user_id)
@@ -70,6 +73,7 @@ CREATE TABLE IF NOT EXISTS public.ai_chat_messages (
 
 ALTER TABLE public.ai_chat_messages ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage their own AI chat messages" ON public.ai_chat_messages;
 CREATE POLICY "Users can manage their own AI chat messages"
   ON public.ai_chat_messages FOR ALL
   USING (auth.uid() = user_id)
@@ -87,15 +91,25 @@ CREATE TABLE IF NOT EXISTS public.custom_exercises (
 
 ALTER TABLE public.custom_exercises ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can manage their own custom exercises" ON public.custom_exercises;
 CREATE POLICY "Users can manage their own custom exercises"
   ON public.custom_exercises FOR ALL
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
 -- 6. Avatars Storage Bucket & RLS Policies (Cloud Profile Photos)
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('avatars', 'avatars', true)
-ON CONFLICT (id) DO UPDATE SET public = true;
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'avatars',
+  'avatars',
+  true,
+  2097152,
+  ARRAY['image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = true,
+  file_size_limit = 2097152,
+  allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp'];
 
 DROP POLICY IF EXISTS "Public avatar read access" ON storage.objects;
 CREATE POLICY "Public avatar read access"
@@ -132,3 +146,59 @@ CREATE POLICY "Users can delete their own avatar"
     bucket_id = 'avatars'
     AND (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- 7. Core Tables Row Level Security (Defense-in-Depth)
+ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can manage their own sessions" ON public.sessions;
+CREATE POLICY "Users can manage their own sessions"
+  ON public.sessions FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+ALTER TABLE public.exercises ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can manage their own exercises" ON public.exercises;
+CREATE POLICY "Users can manage their own exercises"
+  ON public.exercises FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+ALTER TABLE public.sets ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can manage their own sets" ON public.sets;
+CREATE POLICY "Users can manage their own sets"
+  ON public.sets FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+ALTER TABLE public.exercise_configs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can manage their own exercise configs" ON public.exercise_configs;
+CREATE POLICY "Users can manage their own exercise configs"
+  ON public.exercise_configs FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can manage their own profile" ON public.profiles;
+CREATE POLICY "Users can manage their own profile"
+  ON public.profiles FOR ALL
+  USING (auth.uid() = id)
+  WITH CHECK (auth.uid() = id);
+
+ALTER TABLE public.weight_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can manage their own weight logs" ON public.weight_logs;
+CREATE POLICY "Users can manage their own weight logs"
+  ON public.weight_logs FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+ALTER TABLE public.feedbacks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Users can insert their own feedbacks" ON public.feedbacks;
+CREATE POLICY "Users can insert their own feedbacks"
+  ON public.feedbacks FOR INSERT
+  TO authenticated
+  WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users can view their own feedbacks" ON public.feedbacks;
+CREATE POLICY "Users can view their own feedbacks"
+  ON public.feedbacks FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);

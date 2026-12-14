@@ -120,11 +120,48 @@ class AuthNotifier extends StateNotifier<User?> {
     }
   }
 
+  bool _isValidImageBytes(Uint8List bytes, String ext) {
+    if (bytes.length < 12) return false;
+    switch (ext) {
+      case 'jpg':
+        return bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+      case 'png':
+        return bytes[0] == 0x89 &&
+            bytes[1] == 0x50 &&
+            bytes[2] == 0x4E &&
+            bytes[3] == 0x47;
+      case 'webp':
+        return bytes[0] == 0x52 &&
+            bytes[1] == 0x49 &&
+            bytes[2] == 0x46 &&
+            bytes[3] == 0x46 &&
+            bytes[8] == 0x57 &&
+            bytes[9] == 0x45 &&
+            bytes[10] == 0x42 &&
+            bytes[11] == 0x50;
+      case 'gif':
+        return bytes[0] == 0x47 &&
+            bytes[1] == 0x49 &&
+            bytes[2] == 0x46 &&
+            bytes[3] == 0x38;
+      default:
+        return false;
+    }
+  }
+
   Future<String> uploadAvatar(Uint8List bytes, String extension) async {
     final user = _client.auth.currentUser;
     if (user == null) throw Exception('User not logged in');
 
+    if (bytes.isEmpty || bytes.length > 2 * 1024 * 1024) {
+      throw Exception('Image file must be under 2 MB');
+    }
+
     final format = _normalizeImageFormat(extension);
+    if (!_isValidImageBytes(bytes, format.ext)) {
+      throw Exception('Unsupported or invalid image file');
+    }
+
     final fileName =
         '${user.id}/${DateTime.now().millisecondsSinceEpoch}.${format.ext}';
 
@@ -178,6 +215,28 @@ class AuthNotifier extends StateNotifier<User?> {
       email.trim(),
       redirectTo: kIsWeb ? 'https://lift-9ecb1.web.app' : null,
     );
+  }
+
+  Future<void> deleteAccount() async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw Exception('User not logged in');
+
+    final response = await _client.functions.invoke('delete-account');
+    if (response.status != 200) {
+      throw Exception('Failed to delete account');
+    }
+
+    await _ref.read(localAvatarProvider.notifier).clear();
+    try {
+      await DatabaseHelper.clearAllLocalData();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(DatabaseHelper.lastCachedUserIdKey);
+    } catch (e) {
+      if (kDebugMode) {
+        print('Error clearing local cache on deleteAccount: $e');
+      }
+    }
+    await _client.auth.signOut();
   }
 
   Future<void> signOut() async {

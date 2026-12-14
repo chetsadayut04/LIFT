@@ -63,8 +63,15 @@ class ExerciseDao {
   }
 
   Future<void> updateName(int id, String name) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     // 1. Update on Supabase
-    await _supabase.from('exercises').update({'name': name}).eq('id', id);
+    await _supabase
+        .from('exercises')
+        .update({'name': name})
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Update SQLite Read Cache
     final db = await DatabaseHelper.database;
@@ -77,8 +84,15 @@ class ExerciseDao {
   }
 
   Future<void> updateOrderIndex(int id, int orderIndex) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     // 1. Update on Supabase
-    await _supabase.from('exercises').update({'order_index': orderIndex}).eq('id', id);
+    await _supabase
+        .from('exercises')
+        .update({'order_index': orderIndex})
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Update SQLite Read Cache
     final db = await DatabaseHelper.database;
@@ -91,8 +105,15 @@ class ExerciseDao {
   }
 
   Future<void> delete(int id) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     // 1. Delete from Supabase
-    await _supabase.from('exercises').delete().eq('id', id);
+    await _supabase
+        .from('exercises')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Delete from SQLite
     final db = await DatabaseHelper.database;

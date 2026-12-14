@@ -60,16 +60,44 @@ final cacheInitProvider = FutureProvider<void>((ref) async {
     });
   }
 
-  channel.onPostgresChanges(
-    event: PostgresChangeEvent.all,
-    schema: 'public',
-    callback: (payload) {
-      if (kDebugMode) {
-        print("Realtime change detected, debouncing sync: ${payload.toString()}");
-      }
-      scheduleSync();
-    },
-  ).subscribe();
+  const userTables = [
+    'sessions',
+    'exercises',
+    'sets',
+    'exercise_configs',
+    'weight_logs',
+    'routines',
+    'routine_exercises',
+    'routine_sets',
+  ];
+
+  for (final table in userTables) {
+    channel.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: table,
+      filter: PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'user_id',
+        value: userId,
+      ),
+      callback: (_) => scheduleSync(),
+    );
+  }
+
+  channel
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'profiles',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'id',
+          value: userId,
+        ),
+        callback: (_) => scheduleSync(),
+      )
+      .subscribe();
 
   // Cancel subscription when user logs out or provider is disposed
   ref.onDispose(() {

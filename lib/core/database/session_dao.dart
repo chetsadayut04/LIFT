@@ -77,8 +77,15 @@ class SessionDao {
   }
 
   Future<void> updateName(int id, String name) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     // 1. Update on Supabase
-    await _supabase.from('sessions').update({'name': name}).eq('id', id);
+    await _supabase
+        .from('sessions')
+        .update({'name': name})
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Update SQLite Read Cache
     final db = await DatabaseHelper.database;
@@ -98,6 +105,9 @@ class SessionDao {
   }
 
   Future<void> reopenSession(int id) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     final db = await DatabaseHelper.database;
     final maps = await db.query('sessions', where: 'id = ?', whereArgs: [id]);
     if (maps.isEmpty) return;
@@ -108,10 +118,11 @@ class SessionDao {
     final newCreatedAt = DateTime.now().millisecondsSinceEpoch - elapsed;
 
     // 1. Update on Supabase
-    await _supabase.from('sessions').update({
-      'finished_at': null,
-      'created_at': newCreatedAt,
-    }).eq('id', id);
+    await _supabase
+        .from('sessions')
+        .update({'finished_at': null, 'created_at': newCreatedAt})
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Update SQLite Read Cache
     await db.update(
@@ -123,10 +134,17 @@ class SessionDao {
   }
 
   Future<void> finishSession(int id) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     final finishedAt = DateTime.now().millisecondsSinceEpoch;
 
     // 1. Update on Supabase
-    await _supabase.from('sessions').update({'finished_at': finishedAt}).eq('id', id);
+    await _supabase
+        .from('sessions')
+        .update({'finished_at': finishedAt})
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Update SQLite Read Cache
     final db = await DatabaseHelper.database;
@@ -155,8 +173,15 @@ class SessionDao {
   }
 
   Future<void> delete(int id) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     // 1. Delete from Supabase
-    await _supabase.from('sessions').delete().eq('id', id);
+    await _supabase
+        .from('sessions')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Delete from SQLite (cascade deletions will handle exercises and sets locally)
     final db = await DatabaseHelper.database;

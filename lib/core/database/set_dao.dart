@@ -380,10 +380,17 @@ class SetDao {
         continue;
       }
 
+      final user = _supabase.auth.currentUser;
+      if (user == null) throw Exception('User not authenticated');
+
       final id = sets[i]['id'] as int;
 
       // 1. Update on Supabase
-      await _supabase.from('sets').update({'set_number': newNumber}).eq('id', id);
+      await _supabase
+          .from('sets')
+          .update({'set_number': newNumber})
+          .eq('id', id)
+          .eq('user_id', user.id);
 
       // 2. Update SQLite
       await db.update('sets', {'set_number': newNumber},
@@ -392,8 +399,15 @@ class SetDao {
   }
 
   Future<void> delete(int id) async {
+    final user = _supabase.auth.currentUser;
+    if (user == null) throw Exception('User not authenticated');
+
     // 1. Delete from Supabase
-    await _supabase.from('sets').delete().eq('id', id);
+    await _supabase
+        .from('sets')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', user.id);
 
     // 2. Delete from SQLite
     final db = await DatabaseHelper.database;

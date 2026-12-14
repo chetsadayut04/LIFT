@@ -1043,25 +1043,44 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: AppColors.onError,
+            ),
             onPressed: () async {
               final scaffoldMessenger = ScaffoldMessenger.of(context);
               Navigator.pop(context);
-              await ref.read(authProvider.notifier).signOut();
-              scaffoldMessenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    lang == AppLanguage.th
-                        ? 'ลบบัญชีผู้ใช้งานและเซสชันสำเร็จแล้ว'
-                        : 'Successfully deleted account and session',
+              try {
+                await ref.read(authProvider.notifier).deleteAccount();
+                scaffoldMessenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      lang == AppLanguage.th
+                          ? 'ลบบัญชีผู้ใช้งานและข้อมูลทั้งหมดถาวรแล้ว'
+                          : 'Account and all data permanently deleted',
+                    ),
+                    backgroundColor: AppColors.error,
                   ),
-                  backgroundColor: Colors.redAccent,
-                ),
-              );
+                );
+              } catch (_) {
+                scaffoldMessenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      lang == AppLanguage.th
+                          ? 'ไม่สามารถลบบัญชีได้ กรุณาลองใหม่อีกครั้ง'
+                          : 'Failed to delete account. Please try again.',
+                    ),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
             },
             child: Text(
               lang.tr('btn_delete'),
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(
+                color: AppColors.onError,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],

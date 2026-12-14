@@ -11,7 +11,11 @@ class WebImageUtils {
     if (originalUrl.startsWith('data:')) return originalUrl;
     if (!kIsWeb) return originalUrl;
 
-    if (originalUrl.contains('googleusercontent.com')) {
+    final uri = Uri.tryParse(originalUrl);
+    if (uri != null &&
+        uri.scheme == 'https' &&
+        (uri.host == 'googleusercontent.com' ||
+            uri.host.endsWith('.googleusercontent.com'))) {
       return 'https://images.weserv.nl/?url=${Uri.encodeComponent(originalUrl)}';
     }
 
