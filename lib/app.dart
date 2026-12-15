@@ -27,13 +27,21 @@ class App extends ConsumerStatefulWidget {
 }
 
 class _AppState extends ConsumerState<App> {
+  final Set<int> _visitedTabs = {0};
+
   void _onTabChanged(int i) {
+    final alreadyVisited = _visitedTabs.contains(i);
+    if (!alreadyVisited) {
+      setState(() => _visitedTabs.add(i));
+    }
     ref.read(activeTabProvider.notifier).state = i;
-    // Reload data when switching tabs
-    if (i == 0) ref.read(homeProvider.notifier).load();
-    if (i == 1) ref.read(routineProvider.notifier).load();
-    if (i == 2) ref.read(statsProvider.notifier).load();
-    if (i == 3) ref.read(aiChatProvider.notifier).refreshContext();
+    // Reload data when switching back to an already-mounted tab
+    if (alreadyVisited) {
+      if (i == 0) ref.read(homeProvider.notifier).load();
+      if (i == 1) ref.read(routineProvider.notifier).load();
+      if (i == 2) ref.read(statsProvider.notifier).load();
+      if (i == 3) ref.read(aiChatProvider.notifier).refreshContext();
+    }
   }
 
   static const _screens = [
@@ -51,9 +59,16 @@ class _AppState extends ConsumerState<App> {
     final lang = ref.watch(languageProvider);
     final cacheInit = user != null ? ref.watch(cacheInitProvider) : null;
     final currentIndex = ref.watch(activeTabProvider);
+    _visitedTabs.add(currentIndex);
 
     final mainScaffold = Scaffold(
-      body: IndexedStack(index: currentIndex, children: _screens),
+      body: IndexedStack(
+        index: currentIndex,
+        children: List.generate(
+          _screens.length,
+          (i) => _visitedTabs.contains(i) ? _screens[i] : const SizedBox.shrink(),
+        ),
+      ),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: AppColors.bg,

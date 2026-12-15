@@ -104,23 +104,36 @@ class StatsNotifier extends StateNotifier<StatsState> {
       final thisSunday = thisMonday.add(const Duration(days: 6));
       final lastSunday = lastMonday.add(const Duration(days: 6));
 
-      final thisWeekVol = await _setDao.getTotalVolumeByDateRange(
-          _fmt(thisMonday), _fmt(thisSunday));
-      final lastWeekVol = await _setDao.getTotalVolumeByDateRange(
-          _fmt(lastMonday), _fmt(lastSunday));
-      final thisWeekPerEx = await _setDao.getVolumePerExerciseByDateRange(
-          _fmt(thisMonday), _fmt(thisSunday));
-      final lastWeekPerEx = await _setDao.getVolumePerExerciseByDateRange(
-          _fmt(lastMonday), _fmt(lastSunday));
+      final thisMondayStr = _fmt(thisMonday);
+      final thisSundayStr = _fmt(thisSunday);
+      final lastMondayStr = _fmt(lastMonday);
+      final lastSundayStr = _fmt(lastSunday);
 
-      final names = await _exerciseDao.getAllNames();
+      final results = await Future.wait<dynamic>([
+        _setDao.getTotalVolumeByDateRange(thisMondayStr, thisSundayStr),
+        _setDao.getTotalVolumeByDateRange(lastMondayStr, lastSundayStr),
+        _setDao.getVolumePerExerciseByDateRange(thisMondayStr, thisSundayStr),
+        _setDao.getVolumePerExerciseByDateRange(lastMondayStr, lastSundayStr),
+        _exerciseDao.getAllNames(),
+        _setDao.getVolumePerDay(thisMondayStr, thisSundayStr),
+        _setDao.getVolumePerDay(lastMondayStr, lastSundayStr),
+        _sessionDao.getAllDates(),
+        _setDao.getTotalSetsByDateRange(thisMondayStr, thisSundayStr),
+        _setDao.getTotalSetsByDateRange(lastMondayStr, lastSundayStr),
+        _setDao.getAllExercisePrs(),
+      ]);
 
-      final thisWeekDailyMap = await _setDao.getVolumePerDay(_fmt(thisMonday), _fmt(thisSunday));
-      final lastWeekDailyMap = await _setDao.getVolumePerDay(_fmt(lastMonday), _fmt(lastSunday));
-      final workoutDates = await _sessionDao.getAllDates(); // all sessions for calendar
-      final thisWeekSets = await _setDao.getTotalSetsByDateRange(_fmt(thisMonday), _fmt(thisSunday));
-      final lastWeekSets = await _setDao.getTotalSetsByDateRange(_fmt(lastMonday), _fmt(lastSunday));
-      final exercisePrs = await _setDao.getAllExercisePrs();
+      final thisWeekVol = results[0] as double;
+      final lastWeekVol = results[1] as double;
+      final thisWeekPerEx = results[2] as Map<String, double>;
+      final lastWeekPerEx = results[3] as Map<String, double>;
+      final names = results[4] as List<String>;
+      final thisWeekDailyMap = results[5] as Map<String, double>;
+      final lastWeekDailyMap = results[6] as Map<String, double>;
+      final workoutDates = results[7] as Set<String>;
+      final thisWeekSets = results[8] as int;
+      final lastWeekSets = results[9] as int;
+      final exercisePrs = results[10] as List<({String name, double prKg, int prReps, int totalSets})>;
 
       state = state.copyWith(
         isLoading: false,

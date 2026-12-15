@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../features/ai_coach/ai_chat_provider.dart';
 import '../../features/auth/auth_provider.dart';
@@ -16,20 +17,35 @@ final cacheInitProvider = FutureProvider<void>((ref) async {
   final userId = ref.watch(authProvider.select((user) => user?.id));
   if (userId == null) return;
 
-  // 1. Initial Cache Pull on Startup / Login
-  try {
-    await DatabaseHelper.clearLocalDataIfUserChanged(userId);
-    await DatabaseHelper.clearAndPopulateCache();
-    ref.invalidate(homeProvider);
-    ref.invalidate(historyProvider);
-    ref.invalidate(statsProvider);
-    ref.invalidate(routineProvider);
-    ref.invalidate(aiChatProvider);
-    ref.read(activeWorkoutProvider.notifier).loadTodaySession();
-  } catch (e) {
-    if (kDebugMode) {
-      print("Failed to populate cache from Supabase: $e");
+  var isDisposed = false;
+
+  Future<void> syncFromCloud() async {
+    try {
+      await DatabaseHelper.clearAndPopulateCache();
+      if (isDisposed) return;
+      ref.invalidate(homeProvider);
+      ref.invalidate(historyProvider);
+      ref.invalidate(statsProvider);
+      ref.invalidate(routineProvider);
+      ref.invalidate(aiChatProvider);
+      ref.read(activeWorkoutProvider.notifier).loadTodaySession();
+    } catch (e) {
+      if (kDebugMode) {
+        print("Failed to populate cache from Supabase: $e");
+      }
     }
+  }
+
+  // 1. Cache-first startup: render immediately if local cache belongs to userId
+  final prefs = await SharedPreferences.getInstance();
+  final hasWarmCache =
+      prefs.getString(DatabaseHelper.lastCachedUserIdKey) == userId;
+
+  await DatabaseHelper.clearLocalDataIfUserChanged(userId);
+  if (hasWarmCache) {
+    unawaited(syncFromCloud());
+  } else {
+    await syncFromCloud();
   }
 
   // 2. Set up Supabase Realtime listener to sync live updates between devices
@@ -101,6 +117,7 @@ final cacheInitProvider = FutureProvider<void>((ref) async {
 
   // Cancel subscription when user logs out or provider is disposed
   ref.onDispose(() {
+    isDisposed = true;
     debounceTimer?.cancel();
     supabase.removeChannel(channel);
   });
