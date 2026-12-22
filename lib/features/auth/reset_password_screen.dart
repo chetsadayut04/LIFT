@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/theme/app_colors.dart';
 import 'auth_provider.dart';
 
@@ -38,9 +37,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     });
 
     try {
-      await Supabase.instance.client.auth.updateUser(
-        UserAttributes(password: _passwordController.text),
-      );
+      await ref
+          .read(authProvider.notifier)
+          .updatePassword(_passwordController.text);
 
       ref.read(passwordRecoveryProvider.notifier).completeRecovery();
 
@@ -127,7 +126,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     const textPrimary = AppColors.textPrimary;
     const textMuted = AppColors.textMuted;
 
-    final userEmail = Supabase.instance.client.auth.currentUser?.email;
+    final userEmail = ref.watch(authProvider)?.email;
 
     return Scaffold(
       backgroundColor: bg,

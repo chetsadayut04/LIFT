@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'database_helper.dart';
 
 class AiChatMessageItem {
@@ -37,18 +38,34 @@ class AiChatMessageItem {
 }
 
 class AiChatMessageDao {
+  SupabaseClient get _supabase => Supabase.instance.client;
+
   Future<void> insertMessage({
     required String uuid,
     required bool isUser,
     required String text,
     required DateTime timestamp,
   }) async {
+    final ts = timestamp.millisecondsSinceEpoch;
+    final user = _supabase.auth.currentUser;
+    if (user != null) {
+      try {
+        await _supabase.from('ai_chat_messages').insert({
+          'uuid': uuid,
+          'user_id': user.id,
+          'is_user': isUser,
+          'text': text,
+          'timestamp': ts,
+        });
+      } catch (_) {}
+    }
+
     final db = await DatabaseHelper.database;
     await db.insert('ai_chat_messages', {
       'uuid': uuid,
       'is_user': isUser ? 1 : 0,
       'text': text,
-      'timestamp': timestamp.millisecondsSinceEpoch,
+      'timestamp': ts,
     });
   }
 
@@ -63,6 +80,16 @@ class AiChatMessageDao {
   }
 
   Future<void> clearAll() async {
+    final user = _supabase.auth.currentUser;
+    if (user != null) {
+      try {
+        await _supabase
+            .from('ai_chat_messages')
+            .delete()
+            .eq('user_id', user.id);
+      } catch (_) {}
+    }
+
     final db = await DatabaseHelper.database;
     await db.delete('ai_chat_messages');
   }

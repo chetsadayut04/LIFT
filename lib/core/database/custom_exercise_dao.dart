@@ -1,3 +1,4 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'database_helper.dart';
 
 class CustomExercise {
@@ -37,6 +38,8 @@ class CustomExercise {
 }
 
 class CustomExerciseDao {
+  SupabaseClient get _supabase => Supabase.instance.client;
+
   Future<void> insert(String name, {String? category}) async {
     final db = await DatabaseHelper.database;
     final trimmedName = name.trim();
@@ -49,11 +52,27 @@ class CustomExerciseDao {
     );
     if (existing.isNotEmpty) return;
 
+    final uuid = generateUUID();
+    final createdAt = DateTime.now().millisecondsSinceEpoch;
+
+    final user = _supabase.auth.currentUser;
+    if (user != null) {
+      try {
+        await _supabase.from('custom_exercises').insert({
+          'uuid': uuid,
+          'user_id': user.id,
+          'name': trimmedName,
+          'category': category,
+          'created_at': createdAt,
+        });
+      } catch (_) {}
+    }
+
     await db.insert('custom_exercises', {
-      'uuid': generateUUID(),
+      'uuid': uuid,
       'name': trimmedName,
       'category': category,
-      'created_at': DateTime.now().millisecondsSinceEpoch,
+      'created_at': createdAt,
     });
   }
 
@@ -68,11 +87,23 @@ class CustomExerciseDao {
   }
 
   Future<void> deleteByName(String name) async {
+    final trimmedName = name.trim();
+    final user = _supabase.auth.currentUser;
+    if (user != null) {
+      try {
+        await _supabase
+            .from('custom_exercises')
+            .delete()
+            .eq('user_id', user.id)
+            .ilike('name', trimmedName);
+      } catch (_) {}
+    }
+
     final db = await DatabaseHelper.database;
     await db.delete(
       'custom_exercises',
       where: 'LOWER(name) = ?',
-      whereArgs: [name.trim().toLowerCase()],
+      whereArgs: [trimmedName.toLowerCase()],
     );
   }
 }

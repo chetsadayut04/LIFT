@@ -37,4 +37,16 @@ class ProfileDao {
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
+
+  Future<void> submitFeedback({
+    required String email,
+    required String message,
+  }) async {
+    final user = _supabase.auth.currentUser;
+    await _supabase.from('feedbacks').insert({
+      'user_id': user?.id,
+      'email': email,
+      'message': message,
+    });
+  }
 }

@@ -38,7 +38,13 @@ DROP POLICY IF EXISTS "Users can manage their own routine exercises" ON public.r
 CREATE POLICY "Users can manage their own routine exercises"
   ON public.routine_exercises FOR ALL
   USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.routines r
+      WHERE r.id = routine_id AND r.user_id = auth.uid()
+    )
+  );
 
 -- 3. Routine Sets Table
 CREATE TABLE IF NOT EXISTS public.routine_sets (
@@ -59,7 +65,13 @@ DROP POLICY IF EXISTS "Users can manage their own routine sets" ON public.routin
 CREATE POLICY "Users can manage their own routine sets"
   ON public.routine_sets FOR ALL
   USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.routine_exercises re
+      WHERE re.id = routine_exercise_id AND re.user_id = auth.uid()
+    )
+  );
 
 -- 4. AI Chat Messages Table (Optional Cloud Sync for AI Chat)
 CREATE TABLE IF NOT EXISTS public.ai_chat_messages (
@@ -160,14 +172,26 @@ DROP POLICY IF EXISTS "Users can manage their own exercises" ON public.exercises
 CREATE POLICY "Users can manage their own exercises"
   ON public.exercises FOR ALL
   USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.sessions s
+      WHERE s.id = session_id AND s.user_id = auth.uid()
+    )
+  );
 
 ALTER TABLE public.sets ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can manage their own sets" ON public.sets;
 CREATE POLICY "Users can manage their own sets"
   ON public.sets FOR ALL
   USING (auth.uid() = user_id)
-  WITH CHECK (auth.uid() = user_id);
+  WITH CHECK (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.exercises e
+      WHERE e.id = exercise_id AND e.user_id = auth.uid()
+    )
+  );
 
 ALTER TABLE public.exercise_configs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can manage their own exercise configs" ON public.exercise_configs;

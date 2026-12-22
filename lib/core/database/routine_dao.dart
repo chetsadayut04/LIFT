@@ -12,59 +12,23 @@ class RoutineDao {
   static Future<void>? _syncUnsyncedInFlight;
 
   SupabaseClient get _supabase => Supabase.instance.client;
-  Future<Routine> insertRoutine(Routine routine) async {
-    final db = await DatabaseHelper.database;
-    final uuid = routine.uuid ?? generateUUID();
-    final toInsert = routine.copyWith(uuid: uuid);
-
-    final id = await db.insert('routines', {
-      'uuid': toInsert.uuid,
-      'name': toInsert.name,
-      'created_at': toInsert.createdAt,
-      'is_synced': toInsert.isSynced ? 1 : 0,
-    });
-
-    return toInsert.copyWith(id: id);
-  }
-
-  Future<RoutineExercise> insertExercise(RoutineExercise ex) async {
-    final db = await DatabaseHelper.database;
-    final uuid = ex.uuid ?? generateUUID();
-    final toInsert = ex.copyWith(uuid: uuid);
-
-    final id = await db.insert('routine_exercises', {
-      'uuid': toInsert.uuid,
-      'routine_id': toInsert.routineId,
-      'name': toInsert.name,
-      'order_index': toInsert.orderIndex,
-      'is_synced': toInsert.isSynced ? 1 : 0,
-    });
-
-    return toInsert.copyWith(id: id);
-  }
-
-  Future<RoutineSet> insertSet(RoutineSet rSet) async {
-    final db = await DatabaseHelper.database;
-    final uuid = rSet.uuid ?? generateUUID();
-    final toInsert = rSet.copyWith(uuid: uuid);
-
-    final id = await db.insert('routine_sets', {
-      'uuid': toInsert.uuid,
-      'routine_exercise_id': toInsert.routineExerciseId,
-      'set_number': toInsert.setNumber,
-      'weight_kg': toInsert.weightKg,
-      'reps': toInsert.reps,
-      'is_warmup': toInsert.isWarmup ? 1 : 0,
-      'is_synced': toInsert.isSynced ? 1 : 0,
-    });
-
-    return toInsert.copyWith(id: id);
-  }
 
   Future<List<Routine>> getRoutines() async {
     final db = await DatabaseHelper.database;
     final maps = await db.query('routines', orderBy: 'created_at DESC');
     return maps.map(Routine.fromMap).toList();
+  }
+
+  Future<List<RoutineExercise>> getAllExercises() async {
+    final db = await DatabaseHelper.database;
+    final maps = await db.query('routine_exercises', orderBy: 'order_index ASC');
+    return maps.map(RoutineExercise.fromMap).toList();
+  }
+
+  Future<List<RoutineSet>> getAllSets() async {
+    final db = await DatabaseHelper.database;
+    final maps = await db.query('routine_sets', orderBy: 'set_number ASC');
+    return maps.map(RoutineSet.fromMap).toList();
   }
 
   Future<List<RoutineExercise>> getExercisesForRoutine(int routineId) async {
@@ -109,22 +73,32 @@ class RoutineDao {
       if (uuid != null) {
         try {
           await deleteRemoteWhere('uuid', uuid);
-        } catch (_) {}
+        } catch (_) {
+          if (isSynced) rethrow;
+        }
       } else if (isSynced) {
-        try {
-          await deleteRemoteWhere('id', id);
-        } catch (_) {}
+        await deleteRemoteWhere('id', id);
       }
     } else {
       final user = _supabase.auth.currentUser;
       if (user != null) {
         try {
           if (uuid != null) {
-            await _supabase.from('routines').delete().eq('uuid', uuid);
+            await _supabase
+                .from('routines')
+                .delete()
+                .eq('uuid', uuid)
+                .eq('user_id', user.id);
           } else if (isSynced) {
-            await _supabase.from('routines').delete().eq('id', id);
+            await _supabase
+                .from('routines')
+                .delete()
+                .eq('id', id)
+                .eq('user_id', user.id);
           }
-        } catch (_) {}
+        } catch (_) {
+          if (isSynced) rethrow;
+        }
       }
     }
     await db.delete('routines', where: 'id = ?', whereArgs: [id]);

@@ -112,13 +112,6 @@ class DatabaseHelper {
           )
         ''');
         await db.execute('''
-          CREATE TABLE tombstones (
-            uuid TEXT PRIMARY KEY,
-            table_name TEXT NOT NULL,
-            deleted_at INTEGER NOT NULL
-          )
-        ''');
-        await db.execute('''
           CREATE TABLE profiles (
             id TEXT PRIMARY KEY,
             height REAL,
@@ -377,7 +370,6 @@ class DatabaseHelper {
       batch.delete('exercises');
       batch.delete('sessions');
       batch.delete('exercise_configs');
-      batch.delete('tombstones');
       batch.delete('profiles');
       batch.delete('weight_logs');
       batch.delete('routine_sets');
@@ -459,6 +451,14 @@ class DatabaseHelper {
       await (syncUnsyncedRoutines ?? RoutineDao().syncUnsyncedRoutines)();
     } catch (_) {}
 
+    Future<List<dynamic>?> safeSelect(Future<List<dynamic>> query) async {
+      try {
+        return await query;
+      } catch (_) {
+        return null;
+      }
+    }
+
     // 1. Fetch all remote data from Supabase in parallel
     final results = await (fetchRemoteData ??
         () => Future.wait<dynamic>([
@@ -468,9 +468,11 @@ class DatabaseHelper {
               supabase.from('exercise_configs').select().eq('user_id', user.id),
               supabase.from('profiles').select().eq('id', user.id).maybeSingle(),
               supabase.from('weight_logs').select().eq('user_id', user.id),
-              supabase.from('routines').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
-              supabase.from('routine_exercises').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
-              supabase.from('routine_sets').select().eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
+              safeSelect(supabase.from('routines').select().eq('user_id', user.id)),
+              safeSelect(supabase.from('routine_exercises').select().eq('user_id', user.id)),
+              safeSelect(supabase.from('routine_sets').select().eq('user_id', user.id)),
+              safeSelect(supabase.from('ai_chat_messages').select().eq('user_id', user.id)),
+              safeSelect(supabase.from('custom_exercises').select().eq('user_id', user.id)),
             ]))();
 
     final remoteSessions = results[0] as List;
@@ -479,9 +481,15 @@ class DatabaseHelper {
     final remoteConfigs = results[3] as List;
     final remoteProfile = results[4] as Map<String, dynamic>?;
     final remoteWeightLogs = results[5] as List;
-    final remoteRoutines = results[6] as List;
-    final remoteRoutineExercises = results[7] as List;
-    final remoteRoutineSets = results[8] as List;
+    final remoteRoutines = results[6] as List?;
+    final remoteRoutineExercises = results[7] as List?;
+    final remoteRoutineSets = results[8] as List?;
+    final remoteAiMessages = results.length > 9 ? results[9] as List? : null;
+    final remoteCustomExercises = results.length > 10 ? results[10] as List? : null;
+    final routinesFetched =
+        remoteRoutines != null &&
+        remoteRoutineExercises != null &&
+        remoteRoutineSets != null;
 
     // 2. Clear and batch insert into local SQLite in a single transaction
     final db = dbOverride ?? await database;
@@ -490,7 +498,7 @@ class DatabaseHelper {
       final preservedRoutines = <Map<String, dynamic>>[];
       final unsyncedUuids = <String>{};
       final unsyncedNullUuidIds = <int>{};
-      if (remoteRoutines.isNotEmpty) {
+      if (routinesFetched) {
         final unsyncedRows = await txn.query(
           'routines',
           where: 'is_synced = 0',
@@ -593,7 +601,7 @@ class DatabaseHelper {
 
       final insertedRemoteRoutineIds = <int>{};
 
-      if (remoteRoutines.isNotEmpty) {
+      if (routinesFetched) {
         batch.delete('routine_sets');
         batch.delete('routine_exercises');
         batch.delete('routines');
@@ -644,6 +652,32 @@ class DatabaseHelper {
             'is_warmup': (rs['is_warmup'] as bool? ?? false) ? 1 : 0,
             'is_synced': 1,
           });
+        }
+      }
+
+      if (remoteAiMessages != null) {
+        batch.delete('ai_chat_messages');
+        for (final m in remoteAiMessages) {
+          batch.insert('ai_chat_messages', {
+            'id': m['id'] as int,
+            'uuid': m['uuid'] as String,
+            'is_user': (m['is_user'] as bool) ? 1 : 0,
+            'text': m['text'] as String,
+            'timestamp': m['timestamp'] as int,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
+        }
+      }
+
+      if (remoteCustomExercises != null) {
+        batch.delete('custom_exercises');
+        for (final ce in remoteCustomExercises) {
+          batch.insert('custom_exercises', {
+            'id': ce['id'] as int,
+            'uuid': ce['uuid'] as String,
+            'name': ce['name'] as String,
+            'category': ce['category'] as String?,
+            'created_at': ce['created_at'] as int,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
         }
       }
 

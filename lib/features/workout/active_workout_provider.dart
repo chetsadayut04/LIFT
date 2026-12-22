@@ -222,6 +222,7 @@ class ActiveWorkoutNotifier extends StateNotifier<ActiveWorkoutState> {
   }
 
   Future<void> deleteSet(int exerciseId, int setId) async {
+    final previous = state.exercises;
     final idx = state.exercises.indexWhere((e) => e.exercise.id == exerciseId);
     if (idx != -1) {
       final updated = List<ExerciseWithSets>.from(state.exercises);
@@ -235,8 +236,13 @@ class ActiveWorkoutNotifier extends StateNotifier<ActiveWorkoutState> {
       state = state.copyWith(exercises: updated);
     }
 
-    await _setDao.delete(setId);
-    await _setDao.renumberSets(exerciseId);
+    try {
+      await _setDao.delete(setId);
+      await _setDao.renumberSets(exerciseId);
+    } catch (_) {
+      state = state.copyWith(exercises: previous);
+      rethrow;
+    }
   }
 
   Future<void> reorderExercises(int oldIndex, int newIndex) async {

@@ -51,18 +51,36 @@ class RoutineNotifier extends StateNotifier<RoutineState> {
   Future<void> load() async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final list = await _dao.getRoutines();
-      final List<RoutineWithDetails> detailsList = [];
+      final results = await Future.wait([
+        _dao.getRoutines(),
+        _dao.getAllExercises(),
+        _dao.getAllSets(),
+      ]);
+      final list = results[0] as List<Routine>;
+      final allExercises = results[1] as List<RoutineExercise>;
+      final allSets = results[2] as List<RoutineSet>;
 
-      for (final r in list) {
-        final exercises = await _dao.getExercisesForRoutine(r.id!);
-        final List<RoutineExerciseWithSets> exWithSets = [];
-        for (final ex in exercises) {
-          final sets = await _dao.getSetsForExercise(ex.id!);
-          exWithSets.add(RoutineExerciseWithSets(exercise: ex, sets: sets));
-        }
-        detailsList.add(RoutineWithDetails(routine: r, exercises: exWithSets));
+      final setsByExId = <int, List<RoutineSet>>{};
+      for (final s in allSets) {
+        setsByExId.putIfAbsent(s.routineExerciseId, () => []).add(s);
       }
+
+      final exsByRoutineId = <int, List<RoutineExerciseWithSets>>{};
+      for (final ex in allExercises) {
+        exsByRoutineId
+            .putIfAbsent(ex.routineId, () => [])
+            .add(RoutineExerciseWithSets(
+              exercise: ex,
+              sets: setsByExId[ex.id] ?? const [],
+            ));
+      }
+
+      final detailsList = list
+          .map((r) => RoutineWithDetails(
+                routine: r,
+                exercises: exsByRoutineId[r.id] ?? const [],
+              ))
+          .toList();
 
       state = state.copyWith(
         routines: detailsList,

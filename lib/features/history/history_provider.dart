@@ -41,21 +41,14 @@ class HistoryNotifier extends StateNotifier<AsyncValue<List<SessionSummary>>> {
   Future<void> load() async {
     state = const AsyncValue.loading();
     try {
-      final sessions = await _sessionDao.getAll();
-      final summaries = <SessionSummary>[];
-      for (final s in sessions) {
-        final exercises = await _exerciseDao.getBySession(s.id!);
-        int setCount = 0;
-        for (final ex in exercises) {
-          final sets = await _setDao.getByExercise(ex.id!);
-          setCount += sets.where((s) => !s.isWarmup).length;
-        }
-        summaries.add(SessionSummary(
-          session: s,
-          exerciseCount: exercises.length,
-          setCount: setCount,
-        ));
-      }
+      final rows = await _sessionDao.getAllSummaries();
+      final summaries = rows
+          .map((r) => SessionSummary(
+                session: r.session,
+                exerciseCount: r.exerciseCount,
+                setCount: r.setCount,
+              ))
+          .toList();
       state = AsyncValue.data(summaries);
     } catch (e, st) {
       state = AsyncValue.error(e, st);

@@ -39,6 +39,28 @@ class SessionDao {
     return maps.map(Session.fromMap).toList();
   }
 
+  Future<List<({Session session, int exerciseCount, int setCount})>>
+      getAllSummaries() async {
+    final db = await DatabaseHelper.database;
+    final rows = await db.rawQuery('''
+      SELECT ss.id, ss.date, ss.name, ss.created_at, ss.finished_at,
+             COUNT(DISTINCT e.id) AS exercise_count,
+             COUNT(CASE WHEN s.id IS NOT NULL AND s.is_warmup = 0 THEN 1 END) AS set_count
+      FROM sessions ss
+      LEFT JOIN exercises e ON e.session_id = ss.id
+      LEFT JOIN sets s ON s.exercise_id = e.id
+      GROUP BY ss.id
+      ORDER BY ss.date DESC
+    ''');
+    return rows
+        .map((r) => (
+              session: Session.fromMap(r),
+              exerciseCount: (r['exercise_count'] as int?) ?? 0,
+              setCount: (r['set_count'] as int?) ?? 0,
+            ))
+        .toList();
+  }
+
   Future<Session?> getByDate(String date) async {
     final db = await DatabaseHelper.database;
     final maps = await db.query('sessions', where: 'date = ?', whereArgs: [date]);

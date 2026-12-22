@@ -85,7 +85,20 @@ serve(async (req) => {
     }
 
     // 2. Delete non-cascading feedback rows if present
-    await adminClient.from("feedbacks").delete().eq("user_id", user.id);
+    const { error: feedbackError } = await adminClient
+      .from("feedbacks")
+      .delete()
+      .eq("user_id", user.id);
+    if (feedbackError) {
+      console.error("Failed to delete user feedbacks:", feedbackError);
+      return new Response(
+        JSON.stringify({ error: "Failed to delete account" }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
 
     // 3. Delete auth user (cascades user-owned tables with ON DELETE CASCADE)
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(

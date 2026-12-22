@@ -48,6 +48,28 @@ class HomeState {
     if (lastWeekVolume == 0) return null;
     return (thisWeekVolume - lastWeekVolume) / lastWeekVolume * 100;
   }
+
+  HomeState copyWith({
+    bool? isLoading,
+    String? error,
+    bool clearError = false,
+  }) => HomeState(
+    hasSessionToday: hasSessionToday,
+    isFinishedToday: isFinishedToday,
+    thisWeekVolume: thisWeekVolume,
+    lastWeekVolume: lastWeekVolume,
+    todayVolume: todayVolume,
+    todayExercises: todayExercises,
+    streak: streak,
+    isLoading: isLoading ?? this.isLoading,
+    error: clearError ? null : (error ?? this.error),
+    sessionName: sessionName,
+    sessionStartedAt: sessionStartedAt,
+    sessionFinishedAt: sessionFinishedAt,
+    lastSessionVolume: lastSessionVolume,
+    finishedDates: finishedDates,
+    weeklyVolumePerDay: weeklyVolumePerDay,
+  );
 }
 
 class HomeNotifier extends StateNotifier<HomeState> {
@@ -59,7 +81,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
   final _setDao = SetDao();
 
   Future<void> load() async {
-    state = const HomeState(isLoading: true);
+    state = state.copyWith(isLoading: true, clearError: true);
     try {
       final today = _fmt(DateTime.now());
       final stale = await _sessionDao.getStaleActiveSessions(today);

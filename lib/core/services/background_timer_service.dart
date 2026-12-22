@@ -18,8 +18,29 @@ class BackgroundTimerService {
 
   bool _isInitialized = false;
 
+  NotificationDetails _buildAndroidNotificationDetails(DateTime endTime) {
+    final androidDetails = AndroidNotificationDetails(
+      'rest_timer_channel',
+      'Rest Timer',
+      channelDescription: 'Displays workout rest timer countdown',
+      importance: Importance.low,
+      priority: Priority.low,
+      ongoing: true,
+      onlyAlertOnce: true,
+      showWhen: true,
+      when: endTime.millisecondsSinceEpoch,
+      usesChronometer: true,
+      chronometerCountDown: true,
+      actions: const [
+        AndroidNotificationAction('add_30s', '+30s'),
+        AndroidNotificationAction('skip', 'Skip'),
+      ],
+    );
+    return NotificationDetails(android: androidDetails);
+  }
+
   Future<void> init() async {
-    if (_isInitialized) return;
+    if (kIsWeb || _isInitialized) return;
 
     // Initialize local notifications for Android
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -53,34 +74,16 @@ class BackgroundTimerService {
   }
 
   Future<void> start(DateTime endTime, int totalSeconds) async {
+    if (kIsWeb) return;
     await init();
 
     // 1. Android Notification using Chronometer
     if (Platform.isAndroid) {
-      final androidDetails = AndroidNotificationDetails(
-        'rest_timer_channel',
-        'Rest Timer',
-        channelDescription: 'Displays workout rest timer countdown',
-        importance: Importance.low,
-        priority: Priority.low,
-        ongoing: true,
-        onlyAlertOnce: true,
-        showWhen: true,
-        when: endTime.millisecondsSinceEpoch,
-        usesChronometer: true,
-        chronometerCountDown: true,
-        actions: const [
-          AndroidNotificationAction('add_30s', '+30s'),
-          AndroidNotificationAction('skip', 'Skip'),
-        ],
-      );
-
-      final details = NotificationDetails(android: androidDetails);
       await _localNotifications.show(
         888, // Notification ID
         'Resting...',
         'Time to recover',
-        details,
+        _buildAndroidNotificationDetails(endTime),
       );
     }
 
@@ -104,34 +107,16 @@ class BackgroundTimerService {
   }
 
   Future<void> update(DateTime endTime) async {
+    if (kIsWeb) return;
     await init();
 
     // 1. Android update notification with new end time
     if (Platform.isAndroid) {
-      final androidDetails = AndroidNotificationDetails(
-        'rest_timer_channel',
-        'Rest Timer',
-        channelDescription: 'Displays workout rest timer countdown',
-        importance: Importance.low,
-        priority: Priority.low,
-        ongoing: true,
-        onlyAlertOnce: true,
-        showWhen: true,
-        when: endTime.millisecondsSinceEpoch,
-        usesChronometer: true,
-        chronometerCountDown: true,
-        actions: const [
-          AndroidNotificationAction('add_30s', '+30s'),
-          AndroidNotificationAction('skip', 'Skip'),
-        ],
-      );
-
-      final details = NotificationDetails(android: androidDetails);
       await _localNotifications.show(
         888,
         'Resting...',
         'Time to recover',
-        details,
+        _buildAndroidNotificationDetails(endTime),
       );
     }
 
@@ -148,6 +133,8 @@ class BackgroundTimerService {
   }
 
   Future<void> stop() async {
+    if (kIsWeb) return;
+
     // 1. Android dismiss notification
     if (Platform.isAndroid) {
       await _localNotifications.cancel(888);

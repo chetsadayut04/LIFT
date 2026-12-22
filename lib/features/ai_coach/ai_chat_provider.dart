@@ -6,6 +6,9 @@ import '../../core/database/profile_dao.dart';
 import '../../core/database/routine_dao.dart';
 import '../../core/database/set_dao.dart';
 import '../../core/database/weight_log_dao.dart';
+import '../../core/models/routine.dart';
+import '../../core/models/routine_exercise.dart';
+import '../../core/models/routine_set.dart';
 import '../../features/auth/auth_provider.dart';
 
 class ChatMessage {
@@ -106,10 +109,6 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       text: greeting,
       timestamp: initialMsg.timestamp,
     );
-    state = const AiChatState(messages: []);
-    try {
-      await _dao.clearAll();
-    } catch (_) {}
   }
 
   Future<void> sendMessage(String text) async {
@@ -145,15 +144,32 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       final exercisePrs = await SetDao().getAllExercisePrs();
 
       final routineDao = RoutineDao();
-      final routines = await routineDao.getRoutines();
+      final routineResults = await Future.wait([
+        routineDao.getRoutines(),
+        routineDao.getAllExercises(),
+        routineDao.getAllSets(),
+      ]);
+      final routines = routineResults[0] as List<Routine>;
+      final allRoutineExercises = routineResults[1] as List<RoutineExercise>;
+      final allRoutineSets = routineResults[2] as List<RoutineSet>;
+
+      final setsByExId = <int, List<RoutineSet>>{};
+      for (final s in allRoutineSets) {
+        setsByExId.putIfAbsent(s.routineExerciseId, () => []).add(s);
+      }
+      final exsByRoutineId = <int, List<RoutineExercise>>{};
+      for (final ex in allRoutineExercises) {
+        exsByRoutineId.putIfAbsent(ex.routineId, () => []).add(ex);
+      }
+
       final List<String> routineSummaries = [];
       for (final r in routines) {
         if (r.id != null) {
-          final exercises = await routineDao.getExercisesForRoutine(r.id!);
+          final exercises = exsByRoutineId[r.id!] ?? const [];
           final List<String> exDetails = [];
           for (final ex in exercises) {
             if (ex.id != null) {
-              final sets = await routineDao.getSetsForExercise(ex.id!);
+              final sets = setsByExId[ex.id!] ?? const [];
               final setSummary = sets
                   .map((s) => "${s.weightKg}kg x ${s.reps}")
                   .join(', ');
@@ -170,6 +186,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
       final weightHistoryStr = weightLogs.isNotEmpty
           ? weightLogs
+                .take(30)
                 .map(
                   (l) =>
                       "${l.weightKg.toStringAsFixed(1)} kg (${DateTime.fromMillisecondsSinceEpoch(l.loggedAt).toLocal().toString().split(' ').first})",
@@ -179,6 +196,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
 
       final prsStr = exercisePrs.isNotEmpty
           ? exercisePrs
+                .take(30)
                 .map(
                   (pr) =>
                       "${pr.name}: PR ${pr.prKg.toStringAsFixed(1)} kg x ${pr.prReps} reps",
@@ -190,7 +208,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
           ? routineSummaries.join('\n\n')
           : 'No saved routines created yet';
 
-      final contextStr =
+      final rawContext =
           """
 The user profile and stats context:
 - Height: $heightVal cm
@@ -201,6 +219,10 @@ $prsStr
 - User's Saved Workout Routines (ตารางการฝึก):
 $routinesStr
 """;
+      // Edge function rejects context > 8000 chars
+      final contextStr = rawContext.length > 7500
+          ? rawContext.substring(0, 7500)
+          : rawContext;
 
       // 2. Invoke the Supabase Edge Function
       final response = await _supabase.functions.invoke(

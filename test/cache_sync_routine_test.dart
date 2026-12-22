@@ -400,11 +400,6 @@ void main() {
         'rep_min': 6,
         'rep_max': 10,
       });
-      await db.insert('tombstones', {
-        'uuid': 'dead-1',
-        'table_name': 'sessions',
-        'deleted_at': 1006,
-      });
 
       await DatabaseHelper.clearAllLocalData(dbOverride: db);
 
@@ -413,7 +408,6 @@ void main() {
         'exercises',
         'sessions',
         'exercise_configs',
-        'tombstones',
         'profiles',
         'weight_logs',
         'routine_sets',
@@ -466,6 +460,57 @@ void main() {
       expect(savedUserId, 'user-b');
       expect(await db.query('routines'), isEmpty);
       expect(await db.query('ai_chat_messages'), isEmpty);
+    },
+  );
+
+  test(
+    'clears synced local routines when remote returns empty list (last routine deleted)',
+    () async {
+      await db.insert('routines', {
+        'id': 50,
+        'uuid': 'deleted-remote-uuid',
+        'name': 'Last Remote Routine',
+        'created_at': 1000,
+        'is_synced': 1,
+      });
+
+      await DatabaseHelper.clearAndPopulateCache(
+        dbOverride: db,
+        syncUnsyncedRoutines: () async {},
+        fetchRemoteData: () async => remotePayload(
+          routines: [],
+          routineExercises: [],
+          routineSets: [],
+        ),
+      );
+
+      expect(await db.query('routines'), isEmpty);
+    },
+  );
+
+  test(
+    'deleteRoutine rethrows on remote failure for synced routine without deleting locally',
+    () async {
+      final id = await db.insert('routines', {
+        'id': 60,
+        'uuid': 'synced-routine-uuid',
+        'name': 'Synced Routine',
+        'created_at': 1000,
+        'is_synced': 1,
+      });
+
+      await expectLater(
+        RoutineDao().deleteRoutine(
+          id,
+          dbOverride: db,
+          deleteRemoteWhere: (_, __) async => throw Exception('offline'),
+        ),
+        throwsException,
+      );
+
+      final remaining = await db.query('routines');
+      expect(remaining.length, 1);
+      expect(remaining.first['uuid'], 'synced-routine-uuid');
     },
   );
 }

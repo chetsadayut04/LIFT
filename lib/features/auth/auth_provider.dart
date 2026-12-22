@@ -149,6 +149,20 @@ class AuthNotifier extends StateNotifier<User?> {
     }
   }
 
+  Future<void> _deleteStorageAvatar(String? avatarUrl, String userId) async {
+    if (avatarUrl == null || avatarUrl.isEmpty) return;
+    const marker = '/storage/v1/object/public/avatars/';
+    final idx = avatarUrl.indexOf(marker);
+    if (idx == -1) return;
+    final path = Uri.decodeFull(avatarUrl.substring(idx + marker.length))
+        .split('?')
+        .first;
+    if (!path.startsWith('$userId/')) return;
+    try {
+      await _client.storage.from('avatars').remove([path]);
+    } catch (_) {}
+  }
+
   Future<String> uploadAvatar(Uint8List bytes, String extension) async {
     final user = _client.auth.currentUser;
     if (user == null) throw Exception('User not logged in');
@@ -162,6 +176,7 @@ class AuthNotifier extends StateNotifier<User?> {
       throw Exception('Unsupported or invalid image file');
     }
 
+    final previousAvatarUrl = user.userMetadata?['avatar_url'] as String?;
     final fileName =
         '${user.id}/${DateTime.now().millisecondsSinceEpoch}.${format.ext}';
 
@@ -179,6 +194,7 @@ class AuthNotifier extends StateNotifier<User?> {
 
       final publicUrl = _client.storage.from('avatars').getPublicUrl(fileName);
       await updateAvatarUrl(publicUrl);
+      await _deleteStorageAvatar(previousAvatarUrl, user.id);
       return publicUrl;
     } catch (e) {
       final err = e.toString().toLowerCase();
@@ -201,9 +217,23 @@ class AuthNotifier extends StateNotifier<User?> {
   }
 
   Future<void> removeAvatar() async {
+    final user = _client.auth.currentUser;
+    final previousAvatarUrl = user?.userMetadata?['avatar_url'] as String?;
     await _ref.read(localAvatarProvider.notifier).clear();
     final response = await _client.auth.updateUser(
       UserAttributes(data: {'avatar_url': null}),
+    );
+    if (response.user != null) {
+      state = response.user;
+    }
+    if (user != null) {
+      await _deleteStorageAvatar(previousAvatarUrl, user.id);
+    }
+  }
+
+  Future<void> updatePassword(String newPassword) async {
+    final response = await _client.auth.updateUser(
+      UserAttributes(password: newPassword),
     );
     if (response.user != null) {
       state = response.user;

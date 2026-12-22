@@ -49,17 +49,6 @@ class SetDao {
     return maps.map(WorkoutSet.fromMap).toList();
   }
 
-  Future<List<WorkoutSet>> getByExerciseName(String name, String fromDate, String toDate) async {
-    final db = await DatabaseHelper.database;
-    final maps = await db.rawQuery('''
-      SELECT s.* FROM sets s
-      JOIN exercises e ON s.exercise_id = e.id
-      JOIN sessions ss ON e.session_id = ss.id
-      WHERE e.name = ? AND ss.date >= ? AND ss.date <= ? AND s.is_warmup = 0
-    ''', [name, fromDate, toDate]);
-    return maps.map(WorkoutSet.fromMap).toList();
-  }
-
   Future<double> getTotalVolumeByDateRange(String fromDate, String toDate) async {
     final db = await DatabaseHelper.database;
     final result = await db.rawQuery('''
@@ -367,8 +356,12 @@ class SetDao {
     return (result.first['cnt'] as int?) ?? 0;
   }
 
-  Future<void> renumberSets(int exerciseId) async {
-    final db = await DatabaseHelper.database;
+  Future<void> renumberSets(
+    int exerciseId, {
+    @visibleForTesting Database? dbOverride,
+    @visibleForTesting Future<void> Function(int id, int newNumber)? updateRemote,
+  }) async {
+    final db = dbOverride ?? await DatabaseHelper.database;
     final sets = await db.query('sets',
         where: 'exercise_id = ?',
         whereArgs: [exerciseId],
@@ -380,17 +373,20 @@ class SetDao {
         continue;
       }
 
-      final user = _supabase.auth.currentUser;
-      if (user == null) throw Exception('User not authenticated');
-
       final id = sets[i]['id'] as int;
 
       // 1. Update on Supabase
-      await _supabase
-          .from('sets')
-          .update({'set_number': newNumber})
-          .eq('id', id)
-          .eq('user_id', user.id);
+      if (updateRemote != null) {
+        await updateRemote(id, newNumber);
+      } else {
+        final user = _supabase.auth.currentUser;
+        if (user == null) throw Exception('User not authenticated');
+        await _supabase
+            .from('sets')
+            .update({'set_number': newNumber})
+            .eq('id', id)
+            .eq('user_id', user.id);
+      }
 
       // 2. Update SQLite
       await db.update('sets', {'set_number': newNumber},

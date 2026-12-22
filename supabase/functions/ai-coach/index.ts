@@ -27,8 +27,16 @@ function getCorsHeaders(req: Request): Record<string, string> {
   };
 }
 
+// shortcut: per-isolate in-memory rate limit; move to Redis/DB if multi-region traffic needs strict global limits
 function isRateLimited(userId: string): boolean {
   const now = Date.now();
+  if (userRequestTimestamps.size > 500) {
+    for (const [id, times] of userRequestTimestamps) {
+      const fresh = times.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+      if (fresh.length === 0) userRequestTimestamps.delete(id);
+      else userRequestTimestamps.set(id, fresh);
+    }
+  }
   const timestamps = (userRequestTimestamps.get(userId) || []).filter(
     (t) => now - t < RATE_LIMIT_WINDOW_MS,
   );
@@ -158,8 +166,10 @@ Instructions:
           "Content-Type": "application/json",
           Authorization: `Bearer ${GEMINI_API_KEY}`,
         },
+        signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({
           model: MODEL,
+          max_tokens: 1024,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: userContent },

@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/models/profile.dart';
 import '../../core/models/weight_log.dart';
 import '../../core/database/profile_dao.dart';
@@ -997,12 +996,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final messenger = ScaffoldMessenger.of(context);
 
     try {
-      final supabase = Supabase.instance.client;
-      await supabase.from('feedbacks').insert({
-        'user_id': user?.id,
-        'email': email,
-        'message': cleanText,
-      });
+      await _profileDao.submitFeedback(email: email, message: cleanText);
 
       messenger.showSnackBar(
         SnackBar(
