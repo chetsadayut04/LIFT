@@ -162,8 +162,8 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            width: 44,
-            height: 46,
+            width: 48,
+            height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               border: Border.all(color: border),
@@ -541,10 +541,10 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
           ),
         ],
         const SizedBox(height: 12),
-        // Full Width Add Set Button
+        // Full Width Add Set Button (52px gym thumb-zone CTA)
         SizedBox(
           width: double.infinity,
-          height: 44,
+          height: 52,
           child: FilledButton(
             onPressed: () => _submit(isLbs, lang),
             style: _isWarmup

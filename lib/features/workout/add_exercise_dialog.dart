@@ -772,7 +772,7 @@ class _ExerciseItem extends StatelessWidget {
         : (iconColor ?? theme.textTheme.bodySmall?.color ?? AppColors.textMuted);
     final resolvedNameColor = isAdded
         ? AppColors.textMuted.withValues(alpha: 0.55)
-        : (nameColor ?? theme.textTheme.bodyLarge?.color ?? Colors.white);
+        : (nameColor ?? theme.textTheme.bodyLarge?.color ?? AppColors.textPrimary);
 
     return InkWell(
       onTap: onTap,

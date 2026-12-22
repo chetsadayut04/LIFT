@@ -14,7 +14,9 @@ import '../workout/routine_provider.dart';
 import 'home_provider.dart';
 import '../../core/utils/routine_image_helper.dart';
 import '../../core/theme/app_colors.dart';
+import '../auth/auth_provider.dart';
 import '../profile/onboarding_metrics_dialog.dart';
+import '../profile/profile_screen.dart';
 
 const _thaiDays = [
   'จันทร์',
@@ -163,7 +165,7 @@ class _HomeBody extends ConsumerWidget {
 
     final accent = Theme.of(context).colorScheme.primary;
     final textPrimary =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+        Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final textMuted =
         Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
     final divider = Theme.of(context).colorScheme.outline;
@@ -180,6 +182,15 @@ class _HomeBody extends ConsumerWidget {
 
     final hasWorkout = state.hasSessionToday;
 
+    final user = ref.watch(authProvider);
+    final displayName =
+        (user?.userMetadata?['full_name'] as String?) ??
+        (user?.userMetadata?['name'] as String?) ??
+        user?.email ??
+        'U';
+    final initial =
+        displayName.trim().isNotEmpty ? displayName.trim()[0].toUpperCase() : 'U';
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
       child: Column(
@@ -188,38 +199,79 @@ class _HomeBody extends ConsumerWidget {
           // ── Top bar ──────────────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'LIFT',
-                    style: GoogleFonts.barlowCondensed(
-                      fontSize: 38,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.0,
-                      color: AppColors.textPrimary,
-                      height: 1.0,
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        'LIFT',
+                        style: GoogleFonts.barlowCondensed(
+                          fontSize: 38,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -1.0,
+                          color: AppColors.textPrimary,
+                          height: 1.0,
+                        ),
+                      ),
+                      Container(
+                        margin: const EdgeInsets.only(left: 3),
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ],
                   ),
-                  Container(
-                    margin: const EdgeInsets.only(left: 3),
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
+                  const SizedBox(height: 2),
+                  Text(
+                    dateText,
+                    style: GoogleFonts.sarabun(fontSize: 12, color: textMuted),
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  dateText,
-                  style: GoogleFonts.sarabun(fontSize: 12, color: textMuted),
+              Semantics(
+                button: true,
+                label: lang.tr('profile_title'),
+                child: Material(
+                  color: AppColors.surface,
+                  shape: const CircleBorder(),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => const ProfileScreen(),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.border,
+                          width: 1.5,
+                        ),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        initial,
+                        style: GoogleFonts.barlowCondensed(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -501,7 +553,7 @@ class _HomeBody extends ConsumerWidget {
                 onPressed: () => _continue(context, ref),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.black,
+                  foregroundColor: AppColors.onPrimary,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
@@ -527,7 +579,7 @@ class _HomeBody extends ConsumerWidget {
         onPressed: () => _start(context, ref, lang),
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: Colors.black,
+          foregroundColor: AppColors.onPrimary,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -681,7 +733,7 @@ class _HomeBody extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                     color:
                         Theme.of(context).textTheme.bodyLarge?.color ??
-                        Colors.white,
+                        AppColors.textPrimary,
                   ),
                 ),
               ],
@@ -874,7 +926,7 @@ class _WorkoutNameDialogState extends ConsumerState<_WorkoutNameDialog> {
     final lang = ref.watch(languageProvider);
     final accent = Theme.of(context).colorScheme.primary;
     final textPrimary =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+        Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final textMuted =
         Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
     final border = Theme.of(context).colorScheme.outline;
@@ -1061,7 +1113,7 @@ class _ExerciseListState extends ConsumerState<_ExerciseList> {
   Widget build(BuildContext context) {
     final lang = ref.watch(languageProvider);
     final textPrimary =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+        Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final textMuted =
         Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
@@ -1234,7 +1286,7 @@ class _ConsistencyCalendar extends ConsumerWidget {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
     final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
-    final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.white;
+    final textPrimary = theme.textTheme.bodyLarge?.color ?? AppColors.textPrimary;
 
     final now = DateTime.now();
     final monday = now.subtract(Duration(days: now.weekday - 1));
@@ -1344,7 +1396,7 @@ class _ConsistencyCalendar extends ConsumerWidget {
                   ),
                   alignment: Alignment.center,
                   child: isCompleted
-                      ? const Icon(Icons.check, size: 16, color: Colors.black)
+                      ? const Icon(Icons.check, size: 16, color: AppColors.onPrimary)
                       : Text(
                           '${day.day}',
                           style: TextStyle(
@@ -1762,7 +1814,7 @@ class _RoutinesCarousel extends ConsumerWidget {
     final theme = Theme.of(context);
     final routineState = ref.watch(routineProvider);
     final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
-    final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.white;
+    final textPrimary = theme.textTheme.bodyLarge?.color ?? AppColors.textPrimary;
 
     final gradientList = const [
       AppColors.cardGradient,

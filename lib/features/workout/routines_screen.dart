@@ -528,7 +528,7 @@ class RoutinesScreen extends ConsumerWidget {
                                   color: AppColors.surfaceElevated,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.08),
+                                    color: AppColors.surfaceElevated,
                                   ),
                                 ),
                                 child: Text(
@@ -782,11 +782,11 @@ class RoutinesScreen extends ConsumerWidget {
                       size: 200.0,
                       eyeStyle: const QrEyeStyle(
                         eyeShape: QrEyeShape.square,
-                        color: AppColors.bg,
+                        color: AppColors.textPrimary,
                       ),
                       dataModuleStyle: const QrDataModuleStyle(
                         dataModuleShape: QrDataModuleShape.square,
-                        color: AppColors.bg,
+                        color: AppColors.textPrimary,
                       ),
                     ),
                   ),

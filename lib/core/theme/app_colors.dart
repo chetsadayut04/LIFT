@@ -1,68 +1,68 @@
 import 'package:flutter/material.dart';
 
-/// Central Design System Color Tokens for LIFT (Pro Athletic Precision & Matte Obsidian)
-/// Replaces generic AI cyberpunk glow with gym-tested, high-contrast athletic ergonomics.
+/// Central Design System Color Tokens for LIFT (Iron & Chalk Ledger)
+/// Inspired by calibrated competition scoreboards and physical strength logbooks.
 class AppColors {
-  // Primary Athletic Volt (Crisp, High-Contrast Performance Lime)
-  static const Color primary = Color(0xFFCCFF00); // Pure Athletic Volt
-  static const Color primaryVariant = Color(0xFFB8E600);
-  static const Color onPrimary = Color(0xFF000000);
+  // Primary Competition Plate Red (Decisive CTA & active telemetry; 5.9:1 with white)
+  static const Color primary = Color(0xFFC81E1E);
+  static const Color primaryVariant = Color(0xFFA61B1B);
+  static const Color onPrimary = Color(0xFFFFFFFF);
 
-  // Secondary Athletic Steel Blue (Focused utility, avoids overdone neon cyan)
-  static const Color secondary = Color(0xFF38BDF8); // Clean Performance Blue
-  static const Color secondaryVariant = Color(0xFF0284C7);
-  static const Color onSecondary = Color(0xFF000000);
+  // Secondary Calibrated Plate Blue (PR highlights & progression telemetry; 6.7:1)
+  static const Color secondary = Color(0xFF1D4ED8);
+  static const Color secondaryVariant = Color(0xFF1E40AF);
+  static const Color onSecondary = Color(0xFFFFFFFF);
 
-  // Tertiary Apex Coral / PR Highlights (Sharp Athletic Contrast)
-  static const Color tertiary = Color(0xFFFF6B78); // Apex Coral Red
-  static const Color onTertiary = Color(0xFF000000);
+  // Tertiary Competition Teal (Completion & streak accents; 5.4:1)
+  static const Color tertiary = Color(0xFF0F766E);
+  static const Color onTertiary = Color(0xFFFFFFFF);
 
-  // True OLED Black Canvas & Graphite Telemetry Surfaces (WHOOP / Garmin Pro aesthetic)
-  static const Color bg = Color(0xFF000000); // True OLED Black
-  static const Color surface = Color(0xFF111318); // Graphite Telemetry Surface
-  static const Color surfaceElevated = Color(0xFF181B22); // Elevated Tactile Surface
-  static const Color inputBg = Color(0xFF090B0F); // Precision Input Dark
+  // Cool Magnesium Chalk Canvas & Crisp Ledger Surfaces
+  static const Color bg = Color(0xFFF2F3F5); // Magnesium Chalk Canvas
+  static const Color surface = Color(0xFFFFFFFF); // Crisp Ledger Sheet
+  static const Color surfaceElevated = Color(0xFFE8EAEE); // Tonal Steel Chalk
+  static const Color inputBg = Color(0xFFF7F8FA); // Recessed Paper Input
 
-  // Clean 1px Industrial Borders (Minimalist, zero AI neon blur)
-  static const Color border = Color(0xFF1F242D); // 1px Crisp Telemetry Edge
-  static const Color borderSubtle = Color(0xFF151820);
-  static const Color borderHighlight = Color(0x35CCFF00); // 21% Volt subtle rim
-  static const Color borderCyan = Color(0x2538BDF8); // 15% Slate blue rim
+  // Crisp 1px Ledger Rules
+  static const Color border = Color(0xFFCFD4DC);
+  static const Color borderSubtle = Color(0xFFE2E5EB);
+  static const Color borderHighlight = Color(0x4DC81E1E); // 30% Plate Red rim
+  static const Color borderCyan = Color(0x401D4ED8); // 25% Calibrated Blue rim
 
-  // High-Legibility Typography (Readable from 2 meters away)
-  static const Color textPrimary = Color(0xFFF8FAFC); // Pure Crisp Slate White
-  static const Color textSecondary = Color(0xFFCBD5E1); // Bright Silver Slate
-  static const Color textMuted = Color(0xFF94A3B8); // Refined Technical Slate (WCAG AA >= 4.5:1)
+  // Cast Iron Ink Typography (all >= 5.5:1 WCAG AA on bg, surface, surfaceElevated)
+  static const Color textPrimary = Color(0xFF111315); // Cast Iron Ink
+  static const Color textSecondary = Color(0xFF3F444C); // Graphite Pencil
+  static const Color textMuted = Color(0xFF5C6370); // Chalk Slate
 
   // Status & Utility Colors
-  static const Color success = Color(0xFFCCFF00); // Athletic Volt Check
-  static const Color error = Color(0xFFFF5C5C); // Precision Red
-  static const Color onError = Color(0xFF000000);
-  static const Color errorSurface = Color(0xFF2C1010); // Dark error banner surface
-  static const Color warning = Color(0xFFF59E0B); // Industrial Amber
-  static const Color info = Color(0xFF38BDF8); // Technical Slate Blue
+  static const Color success = Color(0xFF0F766E); // Competition Teal Check
+  static const Color error = Color(0xFFB91C1C); // Precision Red
+  static const Color onError = Color(0xFFFFFFFF);
+  static const Color errorSurface = Color(0xFFFEE2E2); // Soft Red Wash banner
+  static const Color warning = Color(0xFFB45309); // Chalk Ochre (warm-up & alerts)
+  static const Color info = Color(0xFF1D4ED8); // Calibrated Plate Blue
 
-  // Clean Athletic Gradients (Toned down from AI neon rainbow to focused tone-on-tone)
+  // Subtle Tone-on-Tone Ledger Gradients
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [Color(0xFFCCFF00), Color(0xFFB5E600)],
+    colors: [Color(0xFFC81E1E), Color(0xFFA61B1B)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient cardGradient = LinearGradient(
-    colors: [Color(0xFF13161D), Color(0xFF0B0D11)],
+    colors: [Color(0xFFFFFFFF), Color(0xFFF7F8FA)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient cyanGradient = LinearGradient(
-    colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
+    colors: [Color(0xFF1D4ED8), Color(0xFF1E40AF)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient accentGlow = LinearGradient(
-    colors: [Color(0x10CCFF00), Colors.transparent],
+    colors: [Color(0x12C81E1E), Colors.transparent],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );

@@ -67,7 +67,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     final unit = isLbs ? 'lbs' : 'kg';
     final lang = ref.watch(languageProvider);
 
-    final textPrimary = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+    final textPrimary = Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
     final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 

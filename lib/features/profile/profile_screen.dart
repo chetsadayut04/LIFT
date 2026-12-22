@@ -99,7 +99,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         final border = Theme.of(context).colorScheme.outline;
         final bg = Theme.of(context).scaffoldBackgroundColor;
         final textPrimary =
-            Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+            Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
 
         return Padding(
           padding: EdgeInsets.only(
@@ -906,7 +906,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         final border = Theme.of(context).colorScheme.outline;
         final bg = Theme.of(context).scaffoldBackgroundColor;
         final textPrimary =
-            Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+            Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
         final unit = isLbs ? 'lbs' : 'kg';
 
         return Padding(
@@ -1489,6 +1489,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                     ),
                   ),
+                  // Back button when opened as a pushed route from Today
+                  if (Navigator.canPop(context))
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Material(
+                        color: AppColors.surface.withValues(alpha: 0.9),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: lang == AppLanguage.th ? 'ย้อนกลับ' : 'Back',
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            size: 18,
+                            color: AppColors.textPrimary,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                        ),
+                      ),
+                    ),
                   // Header Content
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -2214,7 +2233,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final isLbs = ref.read(isLbsProvider);
     final accent = Theme.of(context).colorScheme.primary;
     final textPrimary =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+        Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final textMuted =
         Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 

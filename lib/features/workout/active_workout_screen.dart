@@ -399,12 +399,24 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                           .read(activeWorkoutProvider.notifier)
                           .updateRepRange(ex.exercise.id!, repMin, repMax),
                     ),
-                    onAfterAdd: () => _showRestTimer(context, ref),
+                    onAfterAdd: () {
+                      // Start rest timer inline in the thumb zone instead of blocking with a modal
+                      ref.read(restTimerProvider.notifier).start(seconds: 90);
+                    },
                   ),
                 );
               },
                   ),
                 ),
+                if (!readOnly)
+                  _InlineRestTimerBar(
+                    lang: lang,
+                    onExpand: () => _showRestTimer(
+                      context,
+                      ref,
+                      autoResetIfIdle: false,
+                    ),
+                  ),
               ],
             ),
       floatingActionButton: (!readOnly && state.session != null)
@@ -416,6 +428,131 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
               foregroundColor: Theme.of(context).colorScheme.onPrimary,
             )
           : null,
+    );
+  }
+}
+
+class _InlineRestTimerBar extends ConsumerWidget {
+  final AppLanguage lang;
+  final VoidCallback onExpand;
+
+  const _InlineRestTimerBar({
+    required this.lang,
+    required this.onExpand,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final timer = ref.watch(restTimerProvider);
+    final notifier = ref.read(restTimerProvider.notifier);
+    final isDone =
+        timer.secondsLeft == 0 && !timer.isRunning && timer.totalSeconds > 0;
+    if (!timer.isRunning && !isDone) return const SizedBox.shrink();
+
+    final mins = timer.secondsLeft ~/ 60;
+    final secs = timer.secondsLeft % 60;
+    final timeStr =
+        '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+    final isWarning =
+        timer.isRunning && timer.secondsLeft <= 3 && timer.secondsLeft > 0;
+    final accentColor = isWarning ? AppColors.warning : AppColors.primary;
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(
+            top: BorderSide(color: AppColors.border, width: 1.0),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LinearProgressIndicator(
+              value: isDone ? 1.0 : timer.progress,
+              minHeight: 3,
+              backgroundColor: AppColors.surfaceElevated,
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+              child: Row(
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onExpand,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            isDone
+                                ? Icons.check_circle_rounded
+                                : Icons.timer_outlined,
+                            size: 18,
+                            color: accentColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            isDone ? 'GO!' : timeStr,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: accentColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (isDone)
+                    FilledButton(
+                      onPressed: () => notifier.reset(),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(84, 44),
+                      ),
+                      child: Text(lang == AppLanguage.th ? 'พร้อมยก!' : 'GO!'),
+                    )
+                  else ...[
+                    OutlinedButton(
+                      onPressed: () => notifier.adjust(-15),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(52, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: const Text('−15s'),
+                    ),
+                    const SizedBox(width: 6),
+                    OutlinedButton(
+                      onPressed: () => notifier.adjust(15),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(52, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: const Text('+15s'),
+                    ),
+                    const SizedBox(width: 6),
+                    TextButton(
+                      onPressed: notifier.skip,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: Text(lang.tr('btn_skip')),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -458,7 +595,7 @@ class _ExerciseCard extends ConsumerWidget {
 
     final accent = Theme.of(context).colorScheme.primary;
     final textPrimary =
-        Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+        Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final textSec =
         Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
     final textMuted =

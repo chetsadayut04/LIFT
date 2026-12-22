@@ -13,16 +13,109 @@ import '../history/history_screen.dart';
 import '../workout/add_exercise_dialog.dart';
 import 'stats_provider.dart';
 
-class StatsScreen extends StatelessWidget {
+class StatsScreen extends ConsumerStatefulWidget {
   const StatsScreen({super.key});
 
   @override
+  ConsumerState<StatsScreen> createState() => _StatsScreenState();
+}
+
+class _StatsScreenState extends ConsumerState<StatsScreen> {
+  int _segment = 0; // 0 = Progress, 1 = History
+
+  @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    final lang = ref.watch(languageProvider);
+    return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 20, 20, 24),
-          child: StatsSection(),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    _ProgressSegmentButton(
+                      label: lang == AppLanguage.th ? 'สถิติ & PR' : 'Progress',
+                      selected: _segment == 0,
+                      onTap: () => setState(() => _segment = 0),
+                    ),
+                    _ProgressSegmentButton(
+                      label: lang.tr('nav_history'),
+                      selected: _segment == 1,
+                      onTap: () => setState(() => _segment = 1),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: _segment == 0
+                  ? const SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(20, 12, 20, 24),
+                      child: StatsSection(),
+                    )
+                  : const HistoryScreen(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProgressSegmentButton extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ProgressSegmentButton({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: Material(
+          color: selected ? AppColors.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(9),
+            onTap: onTap,
+            child: Container(
+              height: 40,
+              alignment: Alignment.center,
+              decoration: selected
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: AppColors.border, width: 1),
+                    )
+                  : null,
+              child: Text(
+                label,
+                style: GoogleFonts.barlowCondensed(
+                  fontSize: 16,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: selected
+                      ? AppColors.textPrimary
+                      : AppColors.textMuted,
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -1011,7 +1104,7 @@ class _StatsSectionState extends ConsumerState<StatsSection> {
                           Container(
                             height: 3,
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.05),
+                              color: AppColors.surfaceElevated,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -1822,7 +1915,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                     fontWeight: FontWeight.w700,
                     color:
                         Theme.of(context).textTheme.bodyLarge?.color ??
-                        Colors.white,
+                        AppColors.textPrimary,
                   ),
                 ),
                 const Spacer(),
@@ -1892,7 +1985,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                           fontWeight: FontWeight.w700,
                           color:
                               Theme.of(context).textTheme.bodyLarge?.color ??
-                              Colors.white,
+                              AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 6),

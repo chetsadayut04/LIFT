@@ -9,9 +9,11 @@ import 'core/theme/app_colors.dart';
 import 'features/auth/auth_provider.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/reset_password_screen.dart';
-import 'features/profile/profile_screen.dart';
 import 'features/home/home_provider.dart';
 import 'features/home/home_screen.dart';
+import 'features/workout/active_workout_provider.dart';
+import 'features/workout/active_workout_screen.dart';
+import 'features/workout/rest_timer_provider.dart';
 import 'features/workout/routine_provider.dart';
 import 'features/workout/routines_screen.dart';
 import 'features/stats/stats_screen.dart';
@@ -49,7 +51,6 @@ class _AppState extends ConsumerState<App> {
     RoutinesScreen(),
     StatsScreen(),
     AiChatScreen(),
-    ProfileScreen(),
   ];
 
   @override
@@ -58,7 +59,8 @@ class _AppState extends ConsumerState<App> {
     final isRecovery = ref.watch(passwordRecoveryProvider);
     final lang = ref.watch(languageProvider);
     final cacheInit = user != null ? ref.watch(cacheInitProvider) : null;
-    final currentIndex = ref.watch(activeTabProvider);
+    final currentIndex =
+        ref.watch(activeTabProvider).clamp(0, _screens.length - 1);
     _visitedTabs.add(currentIndex);
 
     final mainScaffold = Scaffold(
@@ -69,67 +71,66 @@ class _AppState extends ConsumerState<App> {
           (i) => _visitedTabs.contains(i) ? _screens[i] : const SizedBox.shrink(),
         ),
       ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.bg,
-          border: Border(
-            top: BorderSide(color: AppColors.border, width: 1.0),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 62,
-            child: Row(
-              children: [
-                _TelemetryNavItem(
-                  icon: Icons.home_outlined,
-                  selectedIcon: Icons.home_rounded,
-                  label: lang.tr('nav_home'),
-                  selected: currentIndex == 0,
-                  onTap: () => _onTabChanged(0),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const _LiveWorkoutMiniBar(),
+          Container(
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(
+                top: BorderSide(color: AppColors.border, width: 1.0),
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: SizedBox(
+                height: 62,
+                child: Row(
+                  children: [
+                    _TelemetryNavItem(
+                      icon: Icons.today_outlined,
+                      selectedIcon: Icons.today_rounded,
+                      label: lang == AppLanguage.th ? 'วันนี้' : 'Today',
+                      selected: currentIndex == 0,
+                      onTap: () => _onTabChanged(0),
+                    ),
+                    _TelemetryNavItem(
+                      icon: Icons.view_list_outlined,
+                      selectedIcon: Icons.view_list_rounded,
+                      label: lang == AppLanguage.th ? 'ตาราง' : 'Routines',
+                      selected: currentIndex == 1,
+                      onTap: () => _onTabChanged(1),
+                    ),
+                    _TelemetryNavItem(
+                      icon: Icons.trending_up_outlined,
+                      selectedIcon: Icons.trending_up_rounded,
+                      label: lang == AppLanguage.th ? 'สถิติ' : 'Progress',
+                      selected: currentIndex == 2,
+                      onTap: () => _onTabChanged(2),
+                    ),
+                    _TelemetryNavItem(
+                      icon: Icons.sports_outlined,
+                      selectedIcon: Icons.sports_rounded,
+                      label: lang.tr('nav_ai'),
+                      selected: currentIndex == 3,
+                      onTap: () => _onTabChanged(3),
+                    ),
+                  ],
                 ),
-                _TelemetryNavItem(
-                  icon: Icons.tune_outlined,
-                  selectedIcon: Icons.tune_rounded,
-                  label: lang == AppLanguage.th ? 'ตาราง' : 'Routines',
-                  selected: currentIndex == 1,
-                  onTap: () => _onTabChanged(1),
-                ),
-                _TelemetryNavItem(
-                  icon: Icons.trending_up_outlined,
-                  selectedIcon: Icons.trending_up_rounded,
-                  label: lang.tr('nav_stats'),
-                  selected: currentIndex == 2,
-                  onTap: () => _onTabChanged(2),
-                ),
-                _TelemetryNavItem(
-                  icon: Icons.sports_outlined,
-                  selectedIcon: Icons.sports_rounded,
-                  label: lang.tr('nav_ai'),
-                  selected: currentIndex == 3,
-                  onTap: () => _onTabChanged(3),
-                ),
-                _TelemetryNavItem(
-                  icon: Icons.person_outline,
-                  selectedIcon: Icons.person_rounded,
-                  label: lang == AppLanguage.th ? 'ฉัน' : 'Profile',
-                  selected: currentIndex == 4,
-                  onTap: () => _onTabChanged(4),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+        ],
       ),
     );
 
     return MaterialApp(
       title: 'LIFT',
       debugShowCheckedModeBanner: false,
-      themeMode: ThemeMode.dark,
-      theme: _theme(ThemeMode.dark),
-      darkTheme: _theme(ThemeMode.dark),
+      themeMode: ThemeMode.light,
+      theme: _theme(ThemeMode.light),
+      darkTheme: _theme(ThemeMode.light),
       home: isRecovery
           ? const ResetPasswordScreen()
           : user == null
@@ -213,7 +214,7 @@ class _AppState extends ConsumerState<App> {
     const textMuted = AppColors.textMuted;
     const textSecondary = AppColors.textSecondary;
 
-    const brightness = Brightness.dark;
+    const brightness = Brightness.light;
 
     final cs = ColorScheme.fromSeed(seedColor: accent, brightness: brightness)
         .copyWith(
@@ -223,6 +224,8 @@ class _AppState extends ConsumerState<App> {
           onSecondary: AppColors.onSecondary,
           tertiary: AppColors.tertiary,
           onTertiary: AppColors.onTertiary,
+          error: AppColors.error,
+          onError: AppColors.onError,
           surface: surfaceSolid,
           surfaceContainerHighest: AppColors.surfaceElevated,
           outline: border,
@@ -288,8 +291,8 @@ class _AppState extends ConsumerState<App> {
         surfaceTintColor: Colors.transparent,
         systemOverlayStyle: const SystemUiOverlayStyle(
           statusBarColor: AppColors.bg,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
         ),
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -409,6 +412,135 @@ class _AppState extends ConsumerState<App> {
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(20),
             topRight: Radius.circular(20),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LiveWorkoutMiniBar extends ConsumerWidget {
+  const _LiveWorkoutMiniBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final workout = ref.watch(activeWorkoutProvider);
+    final timer = ref.watch(restTimerProvider);
+    final lang = ref.watch(languageProvider);
+
+    final hasLiveSession =
+        workout.session != null && !workout.session!.isFinished;
+    if (!hasLiveSession && !timer.isRunning) {
+      return const SizedBox.shrink();
+    }
+
+    final totalSets = workout.exercises.fold<int>(
+      0,
+      (sum, ex) => sum + ex.sets.where((s) => !s.isWarmup).length,
+    );
+    final title = (workout.session?.name?.trim().isNotEmpty ?? false)
+        ? workout.session!.name!
+        : (lang == AppLanguage.th ? 'เซสชันวันนี้' : "Today's Workout");
+
+    final mins = timer.secondsLeft ~/ 60;
+    final secs = timer.secondsLeft % 60;
+    final timeStr =
+        '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+
+    void openActiveWorkout() {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const ActiveWorkoutScreen()),
+      );
+    }
+
+    return Material(
+      color: AppColors.surfaceElevated,
+      child: InkWell(
+        onTap: hasLiveSession ? openActiveWorkout : null,
+        child: Container(
+          decoration: const BoxDecoration(
+            border: Border(
+              top: BorderSide(color: AppColors.border, width: 1.0),
+            ),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: timer.isRunning
+                      ? AppColors.warning
+                      : AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.barlowCondensed(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      timer.isRunning
+                          ? (lang == AppLanguage.th
+                              ? 'กำลังพักระหว่างเซ็ต'
+                              : 'Rest timer running')
+                          : (lang == AppLanguage.th
+                              ? '$totalSets เซ็ต • แตะเพื่อกลับเข้าฝึก'
+                              : '$totalSets sets • Tap to resume'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.sarabun(
+                        fontSize: 11,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (timer.isRunning) ...[
+                Text(
+                  timeStr,
+                  style: GoogleFonts.jetBrainsMono(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () =>
+                      ref.read(restTimerProvider.notifier).skip(),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  child: Text(lang.tr('btn_skip')),
+                ),
+              ] else ...[
+                FilledButton(
+                  onPressed: openActiveWorkout,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(76, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  child: Text(lang.tr('home_continue')),
+                ),
+              ],
+            ],
           ),
         ),
       ),

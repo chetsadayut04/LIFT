@@ -228,7 +228,7 @@ class _SessionTile extends ConsumerWidget {
     final exerciseLabel = lang == AppLanguage.th ? 'ท่า' : 'exercises';
 
     final accent = Theme.of(context).colorScheme.primary;
-    final textPrimary = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
+    final textPrimary = Theme.of(context).textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
     final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
