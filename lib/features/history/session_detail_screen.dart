@@ -8,6 +8,7 @@ import '../../core/models/session.dart';
 import '../../core/models/workout_set.dart';
 import '../../core/providers/unit_provider.dart';
 import '../../core/providers/translation_provider.dart';
+import '../../core/theme/app_colors.dart';
 import 'history_provider.dart';
 
 class SessionDetailScreen extends ConsumerStatefulWidget {
@@ -67,8 +68,8 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     final lang = ref.watch(languageProvider);
 
     final textPrimary = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
-    final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
-    final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+    final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
+    final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     if (_loading) {
       return Scaffold(
@@ -171,12 +172,12 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                                     ? Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFFF9F1C).withValues(alpha: 0.18),
+                                          color: AppColors.warning.withValues(alpha: 0.18),
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: const Text('W',
                                             style: TextStyle(
-                                                fontSize: 11, color: Color(0xFFFF9F1C), fontWeight: FontWeight.w700)),
+                                                fontSize: 11, color: AppColors.warning, fontWeight: FontWeight.w700)),
                                       )
                                     : Text('${s.setNumber}',
                                         style: TextStyle(fontSize: 13, color: textSec)),

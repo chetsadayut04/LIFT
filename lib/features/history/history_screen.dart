@@ -18,8 +18,8 @@ class HistoryScreen extends ConsumerWidget {
     final history = ref.watch(historyProvider);
     final lang = ref.watch(languageProvider);
 
-    final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
-    final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+    final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
+    final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     return Scaffold(
       appBar: AppBar(title: Text(lang.tr('nav_history'))),
@@ -229,8 +229,8 @@ class _SessionTile extends ConsumerWidget {
 
     final accent = Theme.of(context).colorScheme.primary;
     final textPrimary = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
-    final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
-    final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+    final textSec = Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
+    final textMuted = Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     return InkWell(
       onTap: onTap,
@@ -315,11 +315,11 @@ class _SessionTile extends ConsumerWidget {
                 margin: const EdgeInsets.only(right: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFF9F1C).withValues(alpha: 0.18),
+                  color: AppColors.warning.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(lang.tr('history_active_badge'),
-                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFFFF9F1C))),
+                    style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.warning)),
               )
             else
               Container(
@@ -328,12 +328,11 @@ class _SessionTile extends ConsumerWidget {
                 margin: const EdgeInsets.only(right: 12),
                 decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
               ),
-            GestureDetector(
-              onTap: onDelete,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: Icon(Icons.delete_outline, size: 17, color: textMuted),
-              ),
+            IconButton(
+              onPressed: onDelete,
+              tooltip: lang.tr('btn_delete'),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              icon: Icon(Icons.delete_outline, size: 18, color: textMuted),
             ),
             Icon(Icons.chevron_right, size: 18, color: textMuted),
           ],

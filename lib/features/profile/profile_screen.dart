@@ -29,7 +29,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _profileDao = ProfileDao();
   final _weightLogDao = WeightLogDao();
   final _feedbackController = TextEditingController();
-  bool _feedbackSent = false;
 
   @override
   void dispose() {
@@ -370,12 +369,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: Colors.redAccent.withValues(alpha: 0.15),
+                      color: AppColors.error.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(
                       Icons.delete_outline_rounded,
-                      color: Colors.redAccent,
+                      color: AppColors.error,
                       size: 22,
                     ),
                   ),
@@ -386,7 +385,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     style: GoogleFonts.sarabun(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
-                      color: Colors.redAccent,
+                      color: AppColors.error,
                     ),
                   ),
                   onTap: () async {
@@ -502,7 +501,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(msg),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: AppColors.error,
             duration: const Duration(seconds: 4),
           ),
         );
@@ -619,7 +618,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         messenger.showSnackBar(
                           SnackBar(
                             content: Text('Error: $e'),
-                            backgroundColor: Colors.redAccent,
+                            backgroundColor: AppColors.error,
                           ),
                         );
                       }
@@ -851,7 +850,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           ? 'เกิดข้อผิดพลาดในการอัปเดตชื่อ: $e'
                                           : 'Failed to update name: $e',
                                     ),
-                                    backgroundColor: Colors.redAccent,
+                                    backgroundColor: AppColors.error,
                                     behavior: SnackBarBehavior.floating,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
@@ -1008,11 +1007,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           backgroundColor: AppColors.surfaceElevated,
         ),
       );
-    } catch (e) {
+    } catch (_) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Error sending feedback: $e'),
-          backgroundColor: Colors.redAccent,
+          content: Text(
+            lang == AppLanguage.th
+                ? 'ส่งความคิดเห็นไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่'
+                : 'Could not send feedback. Check your connection and retry.',
+            style: const TextStyle(color: AppColors.textPrimary),
+          ),
+          backgroundColor: AppColors.errorSurface,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: AppColors.error, width: 1),
+          ),
         ),
       );
     }
@@ -1085,13 +1094,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _sendFeedbackFromProfile() async {
     final text = _feedbackController.text.trim();
     if (text.isEmpty) return;
-    setState(() => _feedbackSent = true);
     await _sendFeedback(text);
     _feedbackController.clear();
-    await Future<void>.delayed(const Duration(milliseconds: 2500));
-    if (mounted) {
-      setState(() => _feedbackSent = false);
-    }
   }
 
   Widget _buildStatItem(String thLabel, String value, AppLanguage lang) {
@@ -2023,226 +2027,85 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ),
               const SizedBox(height: 10),
 
-              // ── Extra: Stats Section (Calendar & charts) ───────────
-
-              // ── Feedback ──────────────────────────────────────────
+              // ── Account & Support (Compact, focused action card) ───
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.border, width: 1),
+                  ),
+                  child: Column(
+                    children: [
+                      ListTile(
+                        minTileHeight: 52,
+                        leading: Icon(
                           Icons.chat_bubble_outline_rounded,
-                          size: 14,
+                          size: 20,
                           color: accent,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          lang == AppLanguage.th
-                              ? 'ส่งความคิดเห็น'
-                              : 'FEEDBACK',
-                          style: GoogleFonts.barlowCondensed(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textMuted,
-                            letterSpacing: 1.0,
+                        title: Text(
+                          lang.tr('feedback_title'),
+                          style: GoogleFonts.sarabun(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textPrimary,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border, width: 1),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textMuted,
+                        ),
+                        onTap: _showFeedbackBottomSheet,
                       ),
-                      padding: const EdgeInsets.all(6),
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: _feedbackController,
-                            maxLines: 4,
-                            style: GoogleFonts.sarabun(
-                              fontSize: 14,
-                              color: AppColors.textPrimary,
-                              height: 1.5,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: lang == AppLanguage.th
-                                  ? 'แจ้งปัญหา หรือแนะนำฟีเจอร์ใหม่...'
-                                  : 'Report bugs or suggest features...',
-                              hintStyle: const TextStyle(
-                                color: AppColors.textMuted,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              border: InputBorder.none,
-                            ),
-                            onChanged: (text) => setState(() {}),
+                      const Divider(height: 1),
+                      ListTile(
+                        minTileHeight: 52,
+                        leading: const Icon(
+                          Icons.logout_rounded,
+                          size: 20,
+                          color: AppColors.error,
+                        ),
+                        title: Text(
+                          lang == AppLanguage.th ? 'ออกจากระบบ' : 'Log out',
+                          style: GoogleFonts.sarabun(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.error,
                           ),
-                          if (_feedbackSent) ...[
-                            Container(
-                              margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.15),
-                                border: Border.all(
-                                  color: accent.withValues(alpha: 0.3),
-                                ),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                lang == AppLanguage.th
-                                    ? '✓ ขอบคุณสำหรับความคิดเห็นครับ!'
-                                    : '✓ Thank you for your feedback!',
-                                style: GoogleFonts.sarabun(
-                                  fontSize: 13,
-                                  color: accent,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ] else ...[
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                              child: Semantics(
-                                button: true,
-                                label: lang == AppLanguage.th
-                                    ? 'ส่งความคิดเห็น'
-                                    : 'Send Feedback',
-                                child: Material(
-                                  color: _feedbackController.text
-                                          .trim()
-                                          .isNotEmpty
-                                      ? accent
-                                      : AppColors.surfaceElevated,
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(12),
-                                    onTap: _feedbackController.text
-                                            .trim()
-                                            .isEmpty
-                                        ? null
-                                        : _sendFeedbackFromProfile,
-                                    child: Container(
-                                      constraints: const BoxConstraints(
-                                        minHeight: 46,
-                                      ),
-                                      width: double.infinity,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        border: Border.all(
-                                          color: _feedbackController.text
-                                                  .trim()
-                                                  .isNotEmpty
-                                              ? accent
-                                              : AppColors.border,
-                                        ),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.send_rounded,
-                                            size: 15,
-                                            color: _feedbackController.text
-                                                    .trim()
-                                                    .isNotEmpty
-                                                ? AppColors.onPrimary
-                                                : AppColors.textMuted,
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            lang == AppLanguage.th
-                                                ? 'ส่งความคิดเห็น'
-                                                : 'Send Feedback',
-                                            style: GoogleFonts.sarabun(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                              color: _feedbackController.text
-                                                      .trim()
-                                                      .isNotEmpty
-                                                  ? AppColors.onPrimary
-                                                  : AppColors.textMuted,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textMuted,
+                        ),
+                        onTap: _showLogoutConfirmDialog,
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              // ── Logout Button ──────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: _showLogoutConfirmDialog,
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: AppColors.error.withValues(alpha: 0.08),
-                      side: BorderSide(
-                        color: AppColors.error.withValues(alpha: 0.25),
+                      const Divider(height: 1),
+                      ListTile(
+                        minTileHeight: 52,
+                        leading: const Icon(
+                          Icons.delete_forever_outlined,
+                          size: 20,
+                          color: AppColors.error,
+                        ),
+                        title: Text(
+                          lang == AppLanguage.th
+                              ? 'ลบบัญชีผู้ใช้งานถาวร'
+                              : 'Delete Account Permanently',
+                          style: GoogleFonts.sarabun(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.error,
+                          ),
+                        ),
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textMuted,
+                        ),
+                        onTap: _showDeleteAccountDialog,
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      lang == AppLanguage.th ? 'ออกจากระบบ' : 'Log out',
-                      style: GoogleFonts.barlowCondensed(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.error,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // ── Danger Zone (Delete Account Link) ──────────────────
-              Center(
-                child: TextButton(
-                  onPressed: _showDeleteAccountDialog,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                    minimumSize: const Size(44, 44),
-                  ),
-                  child: Text(
-                    lang == AppLanguage.th
-                        ? 'ลบบัญชีผู้ใช้งานถาวร'
-                        : 'Delete Account Permanently',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -2254,6 +2117,98 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  void _showFeedbackBottomSheet() {
+    final lang = ref.read(languageProvider);
+    final accent = Theme.of(context).colorScheme.primary;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final hasText = _feedbackController.text.trim().isNotEmpty;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.viewInsetsOf(ctx).bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    lang.tr('feedback_title'),
+                    style: GoogleFonts.barlowCondensed(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _feedbackController,
+                    maxLines: 4,
+                    autofocus: true,
+                    style: GoogleFonts.sarabun(
+                      fontSize: 14,
+                      color: AppColors.textPrimary,
+                      height: 1.5,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: lang == AppLanguage.th
+                          ? 'แจ้งปัญหา หรือแนะนำฟีเจอร์ใหม่...'
+                          : 'Report bugs or suggest features...',
+                    ),
+                    onChanged: (_) => setModalState(() {}),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton.icon(
+                      onPressed: !hasText
+                          ? null
+                          : () async {
+                              Navigator.of(sheetContext).pop();
+                              await _sendFeedbackFromProfile();
+                            },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: accent,
+                        foregroundColor: AppColors.onPrimary,
+                      ),
+                      icon: const Icon(Icons.send_rounded, size: 16),
+                      label: Text(
+                        lang == AppLanguage.th
+                            ? 'ส่งความคิดเห็น'
+                            : 'Send Feedback',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _showWeightHistoryBottomSheet() {
     final lang = ref.read(languageProvider);
     final isLbs = ref.read(isLbsProvider);
@@ -2261,7 +2216,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final textPrimary =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     showModalBottomSheet(
       context: context,
@@ -2374,7 +2329,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey[600],
+                      color: AppColors.textMuted,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -2592,7 +2547,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               padding: const EdgeInsets.all(24.0),
                               child: Text(
                                 lang.tr('weight_history_empty'),
-                                style: const TextStyle(color: Colors.grey),
+                                style: const TextStyle(color: AppColors.textMuted),
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -2634,13 +2589,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   dateFormatted,
                                   style: const TextStyle(
                                     fontSize: 12,
-                                    color: Colors.grey,
+                                    color: AppColors.textMuted,
                                   ),
                                 ),
                                 trailing: IconButton(
                                   icon: const Icon(
                                     Icons.delete_outline,
-                                    color: Colors.redAccent,
+                                    color: AppColors.error,
                                     size: 20,
                                   ),
                                   onPressed: () => _confirmDeleteWeightLog(
@@ -2680,7 +2635,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(context, true),
             child: Text(
               lang.tr('btn_delete'),
@@ -2704,7 +2659,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Failed to delete: $e'),
-              backgroundColor: Colors.redAccent,
+              backgroundColor: AppColors.error,
             ),
           );
         }

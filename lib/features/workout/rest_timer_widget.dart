@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/providers/translation_provider.dart';
 import '../../core/theme/app_colors.dart';
 import 'rest_timer_provider.dart';
 
@@ -11,6 +12,7 @@ class RestTimerBottomSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final timer = ref.watch(restTimerProvider);
+    final lang = ref.watch(languageProvider);
     final notifier = ref.read(restTimerProvider.notifier);
     final mins = timer.secondsLeft ~/ 60;
     final secs = timer.secondsLeft % 60;
@@ -21,8 +23,8 @@ class RestTimerBottomSheet extends ConsumerWidget {
     final isCountdownWarning = timer.isRunning && timer.secondsLeft <= 3 && timer.secondsLeft > 0;
 
     final theme = Theme.of(context);
-    final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
-    final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.white;
+    final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
+    final textPrimary = theme.textTheme.bodyLarge?.color ?? AppColors.textPrimary;
     final accent = theme.colorScheme.primary;
     final border = theme.colorScheme.outline;
 
@@ -58,44 +60,51 @@ class RestTimerBottomSheet extends ConsumerWidget {
           ),
           const SizedBox(height: 28),
           // Timer circle (tappable when countdown is done to dismiss)
-          GestureDetector(
-            onTap: isDone ? closeTimer : null,
-            child: SizedBox(
-              width: 160,
-              height: 160,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox.expand(
-                    child: CircularProgressIndicator(
-                      value: isReady ? 1.0 : timer.progress,
-                      strokeWidth: 6,
-                      backgroundColor: border,
-                      color: isDone
-                          ? accent
-                          : isCountdownWarning
-                              ? const Color(0xFFFF9F1C)
-                              : isReady
-                                  ? border
-                                  : accent,
+          Semantics(
+            button: isDone,
+            label: isDone
+                ? (lang == AppLanguage.th ? 'เสร็จสิ้นการพัก แตะเพื่อปิด' : 'Rest complete, tap to dismiss')
+                : (lang == AppLanguage.th ? 'เวลาพักคงเหลือ $timeStr' : 'Rest timer $timeStr remaining'),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: isDone ? closeTimer : null,
+              child: SizedBox(
+                width: 160,
+                height: 160,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: isReady ? 1.0 : timer.progress,
+                        strokeWidth: 6,
+                        backgroundColor: border,
+                        color: isDone
+                            ? accent
+                            : isCountdownWarning
+                                ? AppColors.warning
+                                : isReady
+                                    ? border
+                                    : accent,
+                      ),
                     ),
-                  ),
-                  Text(
-                    isDone ? 'GO!' : timeStr,
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 38,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.5,
-                      color: isDone
-                          ? accent
-                          : isCountdownWarning
-                              ? AppColors.warning
-                              : isReady
-                                  ? textMuted
-                                  : textPrimary,
+                    Text(
+                      isDone ? 'GO!' : timeStr,
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 38,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.5,
+                        color: isDone
+                            ? accent
+                            : isCountdownWarning
+                                ? AppColors.warning
+                                : isReady
+                                    ? textMuted
+                                    : textPrimary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -137,14 +146,14 @@ class RestTimerBottomSheet extends ConsumerWidget {
                     ? FilledButton.icon(
                         onPressed: () => notifier.start(seconds: timer.secondsLeft),
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text('เริ่ม'),
+                        label: Text(lang.tr('btn_start')),
                       )
                     : OutlinedButton(
                         onPressed: () {
                           notifier.skip();
                           Navigator.of(context).pop();
                         },
-                        child: const Text('ข้าม'),
+                        child: Text(lang.tr('btn_skip')),
                       ),
           ),
         ],
@@ -163,7 +172,7 @@ class _AdjustButton extends StatelessWidget {
     return OutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(72, 40),
+        minimumSize: const Size(72, 44),
       ),
       child: Text(label),
     );

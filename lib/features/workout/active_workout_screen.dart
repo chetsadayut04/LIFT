@@ -57,6 +57,37 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     }
   }
 
+  void _showErrorSnackBar(
+    BuildContext context,
+    AppLanguage lang, {
+    required String thMessage,
+    required String enMessage,
+    VoidCallback? onRetry,
+  }) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          lang == AppLanguage.th ? thMessage : enMessage,
+          style: const TextStyle(color: AppColors.textPrimary),
+        ),
+        backgroundColor: AppColors.errorSurface,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.error, width: 1),
+        ),
+        action: onRetry != null
+            ? SnackBarAction(
+                label: lang == AppLanguage.th ? 'ลองใหม่' : 'Retry',
+                textColor: AppColors.primary,
+                onPressed: onRetry,
+              )
+            : null,
+      ),
+    );
+  }
+
   Future<void> _addExercise(BuildContext context, WidgetRef ref) async {
     final existingNames = ref
         .read(activeWorkoutProvider)
@@ -82,10 +113,11 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
                   ? 'ท่า "$cleanName" มีอยู่ในการฝึกวันนี้แล้ว คุณสามารถเพิ่มเซ็ตในท่านั้นได้ทันที'
                   : '"$cleanName" is already added. You can add sets to it directly.',
             ),
-            backgroundColor: Colors.orangeAccent.shade700,
+            backgroundColor: AppColors.surfaceElevated,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
+              side: const BorderSide(color: AppColors.warning, width: 1),
             ),
           ),
         );
@@ -93,13 +125,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
       }
       try {
         await ref.read(activeWorkoutProvider.notifier).addExercise(cleanName);
-      } catch (e) {
+      } catch (_) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error adding exercise: $e'),
-              backgroundColor: Colors.redAccent,
-            ),
+          _showErrorSnackBar(
+            context,
+            ref.read(languageProvider),
+            thMessage: 'เพิ่มท่าไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่',
+            enMessage: 'Could not add exercise. Check your connection and retry.',
+            onRetry: () => ref.read(activeWorkoutProvider.notifier).addExercise(cleanName),
           );
         }
       }
@@ -142,13 +175,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     if (name != null && name.isNotEmpty && context.mounted) {
       try {
         await ref.read(activeWorkoutProvider.notifier).renameSession(name);
-      } catch (e) {
+      } catch (_) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error renaming workout: $e'),
-              backgroundColor: Colors.redAccent,
-            ),
+          _showErrorSnackBar(
+            context,
+            lang,
+            thMessage: 'เปลี่ยนชื่อโปรแกรมไม่สำเร็จ กรุณาลองใหม่',
+            enMessage: 'Could not rename workout. Please try again.',
+            onRetry: () => ref.read(activeWorkoutProvider.notifier).renameSession(name),
           );
         }
       }
@@ -163,13 +197,14 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
     Future<void> runSafe(Future<void> Function() action) async {
       try {
         await action();
-      } catch (e) {
+      } catch (_) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error: $e'),
-              backgroundColor: Colors.redAccent,
-            ),
+          _showErrorSnackBar(
+            context,
+            lang,
+            thMessage: 'บันทึกข้อมูลไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่',
+            enMessage: 'Action failed. Check your connection and try again.',
+            onRetry: () => runSafe(action),
           );
         }
       }
@@ -177,9 +212,9 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
 
     final accent = Theme.of(context).colorScheme.primary;
     final textSec =
-        Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
     final border = Theme.of(context).colorScheme.outline;
 
     if (state.session == null) {
@@ -214,20 +249,34 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen> {
         ),
         title: readOnly
             ? Text(displayTitle)
-            : GestureDetector(
-                onTap: () => _renameSession(context, ref, state.session!.name),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        displayTitle,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+            : Semantics(
+                button: true,
+                label: lang == AppLanguage.th
+                    ? 'แตะเพื่อเปลี่ยนชื่อโปรแกรม'
+                    : 'Tap to rename workout',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () =>
+                      _renameSession(context, ref, state.session!.name),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 8,
                     ),
-                    const SizedBox(width: 6),
-                    Icon(Icons.edit_outlined, size: 14, color: textMuted),
-                  ],
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            displayTitle,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(Icons.edit_outlined, size: 16, color: textMuted),
+                      ],
+                    ),
+                  ),
                 ),
               ),
         actions: [
@@ -411,9 +460,9 @@ class _ExerciseCard extends ConsumerWidget {
     final textPrimary =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
     final textSec =
-        Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodyMedium?.color ?? AppColors.textSecondary;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     return Card(
       clipBehavior: Clip.antiAlias,

@@ -229,7 +229,7 @@ class _AddExerciseSheetState extends ConsumerState<_AddExerciseSheet> {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
     final screenHeight = MediaQuery.of(context).size.height;
     final theme = Theme.of(context);
-    final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
+    final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
     final accent = theme.colorScheme.primary;
     final surfaceColor = theme.cardTheme.color ?? theme.colorScheme.surface;
     final outlineColor = theme.colorScheme.outline;
@@ -558,7 +558,7 @@ class _ExerciseSelectorSheetState extends State<_ExerciseSelectorSheet> {
     final screenHeight = MediaQuery.of(context).size.height;
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
-    final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
+    final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
     final outlineColor = theme.colorScheme.outline;
     final items = _filtered;
     final categories = _availableCategories;
@@ -727,7 +727,7 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
     return Padding(
       padding: const EdgeInsets.only(top: 2, bottom: 6),
       child: Text(
@@ -769,7 +769,7 @@ class _ExerciseItem extends StatelessWidget {
     final theme = Theme.of(context);
     final resolvedIconColor = isAdded
         ? AppColors.textMuted.withValues(alpha: 0.45)
-        : (iconColor ?? theme.textTheme.bodySmall?.color ?? Colors.grey);
+        : (iconColor ?? theme.textTheme.bodySmall?.color ?? AppColors.textMuted);
     final resolvedNameColor = isAdded
         ? AppColors.textMuted.withValues(alpha: 0.55)
         : (nameColor ?? theme.textTheme.bodyLarge?.color ?? Colors.white);

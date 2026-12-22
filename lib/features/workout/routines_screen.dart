@@ -1356,7 +1356,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                     ? 'ท่า "$cleanName" มีอยู่ในตารางนี้แล้ว'
                     : '"$cleanName" is already in this routine',
               ),
-              backgroundColor: Colors.orangeAccent.shade700,
+              backgroundColor: AppColors.warning,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -1404,7 +1404,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                 ? 'กรุณากรอกชื่อตารางฝึก'
                 : 'Please enter routine name',
           ),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1417,7 +1417,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                 ? 'กรุณาเพิ่มท่าออกกำลังกายอย่างน้อย 1 ท่า'
                 : 'Please add at least 1 exercise',
           ),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: AppColors.error,
         ),
       );
       return;
@@ -1456,7 +1456,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                   ? 'บันทึกตารางฝึกไม่สำเร็จ: $e'
                   : 'Failed to save routine: $e',
             ),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -1471,7 +1471,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
   Widget build(BuildContext context) {
     final lang = ref.watch(languageProvider);
     final theme = Theme.of(context);
-    final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
+    final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
     final dupes = _duplicateCount;
 
     return Scaffold(
@@ -1579,10 +1579,10 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.orangeAccent.withValues(alpha: 0.12),
+                      color: AppColors.warning.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: Colors.orangeAccent.withValues(alpha: 0.35),
+                        color: AppColors.warning.withValues(alpha: 0.35),
                       ),
                     ),
                     child: Row(
@@ -1590,7 +1590,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                         const Icon(
                           Icons.warning_amber_rounded,
                           size: 18,
-                          color: Colors.orangeAccent,
+                          color: AppColors.warning,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -1600,7 +1600,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                                 : 'Found $dupes duplicate exercises',
                             style: GoogleFonts.sarabun(
                               fontSize: 13,
-                              color: Colors.orangeAccent.shade100,
+                              color: AppColors.warning,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1608,7 +1608,7 @@ class _CreateRoutineScreenState extends ConsumerState<_CreateRoutineScreen> {
                         TextButton(
                           onPressed: _isSaving ? null : _removeDuplicateExercises,
                           style: TextButton.styleFrom(
-                            foregroundColor: Colors.orangeAccent,
+                            foregroundColor: AppColors.warning,
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             minimumSize: const Size(0, 32),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,

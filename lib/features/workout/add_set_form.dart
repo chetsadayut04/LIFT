@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/providers/translation_provider.dart';
 import '../../core/providers/unit_provider.dart';
 
 // ลบสีค่าคงที่ฮาร์ดโค้ดออกเพื่อให้ใช้สีระบบตาม Theme ได้อย่างสมบูรณ์แบบ
@@ -34,6 +35,7 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
   final _weightCtrl = TextEditingController();
   final _repsCtrl = TextEditingController();
   bool _isWarmup = false;
+  String? _validationError;
 
   int get currentWarmupsCount =>
       widget.previousSets.where((s) => s.isWarmup).length;
@@ -108,15 +110,35 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
     final current = double.tryParse(ctrl.text) ?? 0;
     final next = (current + delta).clamp(0.0, double.maxFinite);
     setState(() {
+      _validationError = null;
       ctrl.text = isInt ? next.toInt().toString() : fmtNum(next);
     });
   }
 
-  void _submit(bool isLbs) {
-    final rawWeight = double.tryParse(_weightCtrl.text);
-    final reps = int.tryParse(_repsCtrl.text);
-    if (rawWeight == null || reps == null || rawWeight <= 0 || reps <= 0) {
+  void _submit(bool isLbs, AppLanguage lang) {
+    final weightText = _weightCtrl.text.trim();
+    final rawWeight = weightText.isEmpty ? 0.0 : double.tryParse(weightText);
+    final reps = int.tryParse(_repsCtrl.text.trim());
+    if (rawWeight == null || rawWeight < 0) {
+      HapticFeedback.vibrate();
+      setState(() {
+        _validationError = lang == AppLanguage.th
+            ? 'กรุณากรอกน้ำหนักที่ถูกต้อง (ใส่ 0 ได้สำหรับ Bodyweight)'
+            : 'Enter a valid weight (0 allowed for bodyweight)';
+      });
       return;
+    }
+    if (reps == null || reps <= 0) {
+      HapticFeedback.vibrate();
+      setState(() {
+        _validationError = lang == AppLanguage.th
+            ? 'กรุณากรอกจำนวนครั้งอย่างน้อย 1'
+            : 'Enter at least 1 rep';
+      });
+      return;
+    }
+    if (_validationError != null) {
+      setState(() => _validationError = null);
     }
     HapticFeedback.mediumImpact();
     final weightKg = inputToKg(rawWeight, isLbs);
@@ -124,51 +146,70 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
     if (!_isWarmup) widget.onAfterAdd?.call();
   }
 
-  Widget _stepBtn(IconData icon, VoidCallback onTap) {
+  Widget _stepBtn(IconData icon, String semanticLabel, VoidCallback onTap) {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
     final border = theme.colorScheme.outline;
     final surfaceHi =
         theme.inputDecorationTheme.fillColor ?? theme.colorScheme.surface;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        width: 44,
-        height: 46,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: surfaceHi,
-          border: Border.all(color: border),
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: surfaceHi,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(8),
+          child: Container(
+            width: 44,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border.all(color: border),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 18, color: accent),
+          ),
         ),
-        child: Icon(icon, size: 18, color: accent),
       ),
     );
   }
 
-  Widget _microStepBtn(String label, VoidCallback onTap) {
+  Widget _microStepBtn(String label, String semanticLabel, VoidCallback onTap) {
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
     final border = theme.colorScheme.outline;
     final surfaceHi =
         theme.inputDecorationTheme.fillColor ?? theme.colorScheme.surface;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: surfaceHi,
-          border: Border.all(color: border),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: accent,
-            fontWeight: FontWeight.w600,
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(6),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: surfaceHi,
+                  border: Border.all(color: border),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: accent,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -178,13 +219,17 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
   @override
   Widget build(BuildContext context) {
     final isLbs = ref.watch(isLbsProvider);
+    final lang = ref.watch(languageProvider);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final unit = isLbs ? 'lbs' : 'kg';
     final weightStep = isLbs ? 5.0 : 2.5;
 
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
-    final textSec = theme.textTheme.bodyMedium?.color ?? Colors.grey;
-    final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
+    final textSec =
+        theme.textTheme.bodyMedium?.color ?? AppColors.textSecondary;
+    final textMuted =
+        theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
     final border = theme.colorScheme.outline;
     final surfaceHi =
         theme.inputDecorationTheme.fillColor ?? theme.colorScheme.surface;
@@ -197,12 +242,12 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
           if (widget.lastSessionWarmupSets.isNotEmpty) ...[
             Row(
               children: [
-                const Text(
-                  'วอร์มครั้งก่อน  ',
-                  style: TextStyle(
+                Text(
+                  lang == AppLanguage.th ? 'วอร์มครั้งก่อน  ' : 'Prev warm-up  ',
+                  style: const TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFFF9F1C),
+                    color: AppColors.warning,
                     letterSpacing: 0.5,
                   ),
                 ),
@@ -225,7 +270,7 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
                             style: TextStyle(
                               fontSize: 11,
                               color: isCurrent
-                                  ? const Color(0xFFFF9F1C)
+                                  ? AppColors.warning
                                   : textSec,
                               fontWeight: isCurrent
                                   ? FontWeight.w700
@@ -246,7 +291,7 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
             Row(
               children: [
                 Text(
-                  'ครั้งก่อน  ',
+                  lang == AppLanguage.th ? 'ครั้งก่อน  ' : 'Previous  ',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
@@ -287,6 +332,7 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
               lastSessionSets: widget.lastSessionSets,
               previousSets: currentWorkingSets,
               isLbs: isLbs,
+              lang: lang,
               repMin: widget.repMin,
               repMax: widget.repMax,
             ),
@@ -294,39 +340,59 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
           ],
         ],
 
-        // ── Warmup toggle & Plate Calc ─────────────────────────
+        // ── Warmup toggle ──────────────────────────────────────
         Row(
           children: [
-            GestureDetector(
-              onTap: () {
-                setState(() {
-                  _isWarmup = !_isWarmup;
-                  _syncFields();
-                });
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: _isWarmup
-                      ? const Color(0xFFFF9F1C).withValues(alpha: 0.18)
-                      : surfaceHi,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: _isWarmup ? const Color(0xFFFF9F1C) : border,
-                    width: 1,
-                  ),
-                ),
-                child: Text(
-                  'Warm-up',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: _isWarmup ? const Color(0xFFFF9F1C) : textSec,
-                    letterSpacing: 0.5,
+            Semantics(
+              button: true,
+              toggled: _isWarmup,
+              label: lang == AppLanguage.th
+                  ? 'สลับโหมดเซ็ตวอร์มอัพ'
+                  : 'Toggle warm-up set',
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () {
+                    setState(() {
+                      _isWarmup = !_isWarmup;
+                      _validationError = null;
+                      _syncFields();
+                    });
+                  },
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedContainer(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _isWarmup
+                              ? AppColors.warning.withValues(alpha: 0.18)
+                              : surfaceHi,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: _isWarmup ? AppColors.warning : border,
+                            width: 1,
+                          ),
+                        ),
+                        child: Text(
+                          'Warm-up',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _isWarmup ? AppColors.warning : textSec,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -350,11 +416,17 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
                       children: [
                         _microStepBtn(
                           '−2.5',
+                          lang == AppLanguage.th
+                              ? 'ลดน้ำหนัก 2.5 ปอนด์'
+                              : 'Decrease weight by 2.5 lbs',
                           () => _stepField(_weightCtrl, -2.5),
                         ),
                         const SizedBox(width: 4),
                         _microStepBtn(
                           '+2.5',
+                          lang == AppLanguage.th
+                              ? 'เพิ่มน้ำหนัก 2.5 ปอนด์'
+                              : 'Increase weight by 2.5 lbs',
                           () => _stepField(_weightCtrl, 2.5),
                         ),
                       ],
@@ -365,6 +437,9 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
                     children: [
                       _stepBtn(
                         Icons.remove,
+                        lang == AppLanguage.th
+                            ? 'ลดน้ำหนัก'
+                            : 'Decrease weight',
                         () => _stepField(_weightCtrl, -weightStep),
                       ),
                       const SizedBox(width: 4),
@@ -376,6 +451,11 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
                           ),
                           textAlign: TextAlign.center,
                           style: const TextStyle(fontSize: 14),
+                          onChanged: (_) {
+                            if (_validationError != null) {
+                              setState(() => _validationError = null);
+                            }
+                          },
                           decoration: InputDecoration(
                             labelText: unit,
                             contentPadding: const EdgeInsets.symmetric(
@@ -388,6 +468,9 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
                       const SizedBox(width: 4),
                       _stepBtn(
                         Icons.add,
+                        lang == AppLanguage.th
+                            ? 'เพิ่มน้ำหนัก'
+                            : 'Increase weight',
                         () => _stepField(_weightCtrl, weightStep),
                       ),
                     ],
@@ -402,6 +485,7 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
                 children: [
                   _stepBtn(
                     Icons.remove,
+                    lang == AppLanguage.th ? 'ลดจำนวนครั้ง' : 'Decrease reps',
                     () => _stepField(_repsCtrl, -1, isInt: true),
                   ),
                   const SizedBox(width: 4),
@@ -411,19 +495,25 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
                       keyboardType: TextInputType.number,
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 14),
-                      decoration: const InputDecoration(
-                        labelText: 'reps',
-                        contentPadding: EdgeInsets.symmetric(
+                      onChanged: (_) {
+                        if (_validationError != null) {
+                          setState(() => _validationError = null);
+                        }
+                      },
+                      decoration: InputDecoration(
+                        labelText: lang == AppLanguage.th ? 'ครั้ง' : 'reps',
+                        contentPadding: const EdgeInsets.symmetric(
                           horizontal: 4,
                           vertical: 8,
                         ),
                       ),
-                      onSubmitted: (_) => _submit(isLbs),
+                      onSubmitted: (_) => _submit(isLbs, lang),
                     ),
                   ),
                   const SizedBox(width: 4),
                   _stepBtn(
                     Icons.add,
+                    lang == AppLanguage.th ? 'เพิ่มจำนวนครั้ง' : 'Increase reps',
                     () => _stepField(_repsCtrl, 1, isInt: true),
                   ),
                 ],
@@ -431,28 +521,49 @@ class _AddSetFormState extends ConsumerState<AddSetForm> {
             ),
           ],
         ),
+        if (_validationError != null) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.error_outline, size: 14, color: AppColors.error),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _validationError!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         // Full Width Add Set Button
         SizedBox(
           width: double.infinity,
           height: 44,
           child: FilledButton(
-            onPressed: () => _submit(isLbs),
+            onPressed: () => _submit(isLbs, lang),
             style: _isWarmup
                 ? FilledButton.styleFrom(
-                    backgroundColor: const Color(
-                      0xFFFF9F1C,
-                    ),
-                    foregroundColor: const Color(0xFF000000),
+                    backgroundColor: AppColors.warning,
+                    foregroundColor: AppColors.onPrimary,
                   )
                 : FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: const Color(0xFF000000),
+                    foregroundColor: AppColors.onPrimary,
                   ),
             child: Text(
               _isWarmup
-                  ? 'บันทึกเซ็ต Warm-up (W${currentWarmupsCount + 1})'
-                  : 'บันทึกเซ็ตที่ ${currentWorkingCount + 1}',
+                  ? (lang == AppLanguage.th
+                      ? 'บันทึกเซ็ต Warm-up (W${currentWarmupsCount + 1})'
+                      : 'Log Warm-up Set (W${currentWarmupsCount + 1})')
+                  : (lang == AppLanguage.th
+                      ? 'บันทึกเซ็ตที่ ${currentWorkingCount + 1}'
+                      : 'Log Set ${currentWorkingCount + 1}'),
               style: const TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 14,
@@ -470,6 +581,7 @@ class _ProgressionHint extends StatelessWidget {
   final List<({double weight, int reps})> lastSessionSets;
   final List<({double weight, int reps})> previousSets;
   final bool isLbs;
+  final AppLanguage lang;
   final int repMin;
   final int repMax;
 
@@ -477,6 +589,7 @@ class _ProgressionHint extends StatelessWidget {
     required this.lastSessionSets,
     required this.previousSets,
     required this.isLbs,
+    required this.lang,
     required this.repMin,
     required this.repMax,
   });
@@ -494,14 +607,16 @@ class _ProgressionHint extends StatelessWidget {
     if (achievedGoal) {
       return Row(
         children: [
-          const Icon(Icons.star, size: 12, color: Color(0xFFFF9F1C)),
+          const Icon(Icons.star, size: 12, color: AppColors.warning),
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-              'พิชิตเป้าหมายแล้ว! แนะนำให้ปรับเพิ่มน้ำหนักในรอบหน้า',
-              style: TextStyle(
+              lang == AppLanguage.th
+                  ? 'พิชิตเป้าหมายแล้ว! แนะนำให้ปรับเพิ่มน้ำหนักในรอบหน้า'
+                  : 'Target hit! Increase weight next session',
+              style: const TextStyle(
                 fontSize: 10,
-                color: const Color(0xFFFF9F1C),
+                color: AppColors.warning,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -522,8 +637,12 @@ class _ProgressionHint extends StatelessWidget {
     );
     final display = isLbs ? s.weightKg * kgToLbs : s.weightKg;
     final hint = s.addedWeight
-        ? 'เพิ่มน้ำหนัก: ${fmtNum(display)} $unit × ${s.reps} reps'
-        : 'เพิ่ม reps: ${fmtNum(display)} $unit × ${s.reps} reps';
+        ? (lang == AppLanguage.th
+            ? 'เพิ่มน้ำหนัก: ${fmtNum(display)} $unit × ${s.reps} reps'
+            : 'Add weight: ${fmtNum(display)} $unit × ${s.reps} reps')
+        : (lang == AppLanguage.th
+            ? 'เพิ่ม reps: ${fmtNum(display)} $unit × ${s.reps} reps'
+            : 'Add reps: ${fmtNum(display)} $unit × ${s.reps} reps');
 
     return Text(
       hint,

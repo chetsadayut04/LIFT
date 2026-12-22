@@ -165,7 +165,7 @@ class _HomeBody extends ConsumerWidget {
     final textPrimary =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
     final divider = Theme.of(context).colorScheme.outline;
 
     final dayStr = lang == AppLanguage.th
@@ -599,7 +599,7 @@ class _HomeBody extends ConsumerWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error reopening workout: $e'),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: AppColors.error,
           ),
         );
       }
@@ -662,7 +662,7 @@ class _HomeBody extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error finishing workout: $e'),
-              backgroundColor: Colors.redAccent,
+              backgroundColor: AppColors.error,
             ),
           );
         }
@@ -768,7 +768,7 @@ class _TimerRowState extends ConsumerState<_TimerRow> {
 
     final accent = Theme.of(context).colorScheme.primary;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     String timerStr = '--:--';
     if (hasSession) {
@@ -876,7 +876,7 @@ class _WorkoutNameDialogState extends ConsumerState<_WorkoutNameDialog> {
     final textPrimary =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
     final border = Theme.of(context).colorScheme.outline;
     final surface =
         Theme.of(context).inputDecorationTheme.fillColor ??
@@ -994,7 +994,7 @@ class _VolumeSummaryRow extends ConsumerWidget {
     final lang = ref.watch(languageProvider);
     final accent = Theme.of(context).colorScheme.primary;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     final vol = _fmtVol(state.todayVolume, isLbs);
     final last = state.lastSessionVolume;
@@ -1063,7 +1063,7 @@ class _ExerciseListState extends ConsumerState<_ExerciseList> {
     final textPrimary =
         Theme.of(context).textTheme.bodyLarge?.color ?? Colors.white;
     final textMuted =
-        Theme.of(context).textTheme.bodySmall?.color ?? Colors.grey;
+        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textMuted;
 
     final exercises = widget.state.todayExercises;
     final hasWorkout =
@@ -1233,7 +1233,7 @@ class _ConsistencyCalendar extends ConsumerWidget {
     final lang = ref.watch(languageProvider);
     final theme = Theme.of(context);
     final accent = theme.colorScheme.primary;
-    final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
+    final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
     final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.white;
 
     final now = DateTime.now();
@@ -1761,7 +1761,7 @@ class _RoutinesCarousel extends ConsumerWidget {
     final lang = ref.watch(languageProvider);
     final theme = Theme.of(context);
     final routineState = ref.watch(routineProvider);
-    final textMuted = theme.textTheme.bodySmall?.color ?? Colors.grey;
+    final textMuted = theme.textTheme.bodySmall?.color ?? AppColors.textMuted;
     final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.white;
 
     final gradientList = const [

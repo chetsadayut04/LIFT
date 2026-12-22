@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../core/providers/translation_provider.dart';
 import '../../core/theme/app_colors.dart';
 import 'auth_provider.dart';
 
@@ -44,20 +45,23 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       ref.read(passwordRecoveryProvider.notifier).completeRecovery();
 
       if (mounted) {
+        final lang = ref.read(languageProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
-              children: const [
-                Icon(
+              children: [
+                const Icon(
                   Icons.check_circle_outline,
                   color: AppColors.primary,
                   size: 20,
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'เปลี่ยนรหัสผ่านใหม่สำเร็จแล้ว!',
-                    style: TextStyle(
+                    lang == AppLanguage.th
+                        ? 'เปลี่ยนรหัสผ่านใหม่สำเร็จแล้ว!'
+                        : 'Password updated successfully!',
+                    style: const TextStyle(
                       color: AppColors.textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
@@ -81,7 +85,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         _passwordController.clear();
         _confirmPasswordController.clear();
         setState(() {
-          _errorMessage = _getFriendlyErrorMessage(e);
+          _errorMessage = _getFriendlyErrorMessage(e, ref.read(languageProvider));
         });
       }
     } finally {
@@ -98,11 +102,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     ref.read(passwordRecoveryProvider.notifier).completeRecovery();
   }
 
-  String _getFriendlyErrorMessage(dynamic e) {
+  String _getFriendlyErrorMessage(dynamic e, AppLanguage lang) {
+    final isTh = lang == AppLanguage.th;
     final str = e.toString();
     if (str.contains('weak_password') ||
         str.contains('should be at least 6 characters')) {
-      return 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร';
+      return isTh
+          ? 'รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร'
+          : 'Password must be at least 6 characters';
     }
     if (str.contains('AuthRetryableFetchException') ||
         str.contains('ClientFailed to fetch') ||
@@ -112,13 +119,19 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         str.contains('Network') ||
         str.contains('Failed host lookup') ||
         str.contains('statusCode: null')) {
-      return 'ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ต หรือรอสักครู่แล้วลองใหม่อีกครั้ง';
+      return isTh
+          ? 'ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ต หรือรอสักครู่แล้วลองใหม่อีกครั้ง'
+          : 'Unable to reach the server. Check your internet connection and try again.';
     }
-    return 'เกิดข้อผิดพลาดในการตั้งรหัสผ่านใหม่ กรุณาลองใหม่อีกครั้ง';
+    return isTh
+        ? 'เกิดข้อผิดพลาดในการตั้งรหัสผ่านใหม่ กรุณาลองใหม่อีกครั้ง'
+        : 'Could not reset password. Please try again.';
   }
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(languageProvider);
+    final isTh = lang == AppLanguage.th;
     const bg = AppColors.bg;
     const surfaceSolid = AppColors.surface;
     const border = AppColors.border;
@@ -172,7 +185,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
                       // Title
                       Text(
-                        'ตั้งรหัสผ่านใหม่',
+                        isTh ? 'ตั้งรหัสผ่านใหม่' : 'Set New Password',
                         textAlign: TextAlign.center,
                         style: GoogleFonts.barlowCondensed(
                           fontSize: 28,
@@ -186,8 +199,12 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       // Subtitle
                       Text(
                         userEmail != null
-                            ? 'สำหรับบัญชี: $userEmail\nกรุณากรอกรหัสผ่านใหม่ที่คุณต้องการใช้งาน'
-                            : 'กรุณากรอกรหัสผ่านใหม่ที่คุณต้องการใช้งาน',
+                            ? (isTh
+                                ? 'สำหรับบัญชี: $userEmail\nกรุณากรอกรหัสผ่านใหม่ที่คุณต้องการใช้งาน'
+                                : 'Account: $userEmail\nEnter your new password below')
+                            : (isTh
+                                ? 'กรุณากรอกรหัสผ่านใหม่ที่คุณต้องการใช้งาน'
+                                : 'Enter your new password below'),
                         textAlign: TextAlign.center,
                         style: GoogleFonts.sarabun(
                           fontSize: 13,
@@ -205,14 +222,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                             horizontal: 16,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(
-                              0xFF2C1010,
-                            ).withValues(alpha: 0.7),
+                            color: AppColors.errorSurface,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: const Color(
-                                0xFFFF8A8A,
-                              ).withValues(alpha: 0.35),
+                              color: AppColors.error.withValues(alpha: 0.5),
                               width: 1,
                             ),
                           ),
@@ -220,7 +233,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                             children: [
                               const Icon(
                                 Icons.error_outline,
-                                color: Color(0xFFFF8A8A),
+                                color: AppColors.error,
                                 size: 20,
                               ),
                               const SizedBox(width: 12),
@@ -228,7 +241,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                 child: Text(
                                   _errorMessage!,
                                   style: const TextStyle(
-                                    color: Color(0xFFFFC5C5),
+                                    color: AppColors.textPrimary,
                                     fontSize: 13,
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -249,7 +262,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                           fontSize: 15,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)',
+                          hintText: isTh
+                              ? 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)'
+                              : 'New password (at least 6 characters)',
                           hintStyle: GoogleFonts.sarabun(
                             color: textMuted,
                             fontSize: 14,
@@ -260,6 +275,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                             size: 18,
                           ),
                           suffixIcon: IconButton(
+                            tooltip: isTh
+                                ? (_obscurePassword ? 'แสดงรหัสผ่าน' : 'ซ่อนรหัสผ่าน')
+                                : (_obscurePassword ? 'Show password' : 'Hide password'),
                             icon: Icon(
                               _obscurePassword
                                   ? Icons.visibility_off_outlined
@@ -276,10 +294,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         ),
                         validator: (val) {
                           if (val == null || val.isEmpty) {
-                            return 'กรุณากรอกรหัสผ่านใหม่';
+                            return isTh
+                                ? 'กรุณากรอกรหัสผ่านใหม่'
+                                : 'Please enter a new password';
                           }
                           if (val.length < 6) {
-                            return 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร';
+                            return isTh
+                                ? 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร'
+                                : 'Password must be at least 6 characters';
                           }
                           return null;
                         },
@@ -295,7 +317,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                           fontSize: 15,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'ยืนยันรหัสผ่านใหม่อีกครั้ง',
+                          hintText: isTh
+                              ? 'ยืนยันรหัสผ่านใหม่อีกครั้ง'
+                              : 'Confirm new password',
                           hintStyle: GoogleFonts.sarabun(
                             color: textMuted,
                             fontSize: 14,
@@ -306,6 +330,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                             size: 18,
                           ),
                           suffixIcon: IconButton(
+                            tooltip: isTh
+                                ? (_obscureConfirm ? 'แสดงรหัสผ่าน' : 'ซ่อนรหัสผ่าน')
+                                : (_obscureConfirm ? 'Show password' : 'Hide password'),
                             icon: Icon(
                               _obscureConfirm
                                   ? Icons.visibility_off_outlined
@@ -322,10 +349,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         ),
                         validator: (val) {
                           if (val == null || val.isEmpty) {
-                            return 'กรุณายืนยันรหัสผ่านใหม่';
+                            return isTh
+                                ? 'กรุณายืนยันรหัสผ่านใหม่'
+                                : 'Please confirm your new password';
                           }
                           if (val != _passwordController.text) {
-                            return 'รหัสผ่านทั้งสองช่องไม่ตรงกัน';
+                            return isTh
+                                ? 'รหัสผ่านทั้งสองช่องไม่ตรงกัน'
+                                : 'Passwords do not match';
                           }
                           return null;
                         },
@@ -337,7 +368,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                         onPressed: _isLoading ? null : _updatePassword,
                         style: FilledButton.styleFrom(
                           backgroundColor: accent,
-                          foregroundColor: Colors.black,
+                          foregroundColor: AppColors.onPrimary,
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -349,11 +380,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                 height: 20,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2,
-                                  color: Colors.black,
+                                  color: AppColors.onPrimary,
                                 ),
                               )
                             : Text(
-                                'บันทึกรหัสผ่านใหม่',
+                                isTh ? 'บันทึกรหัสผ่านใหม่' : 'Save New Password',
                                 style: GoogleFonts.sarabun(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -366,7 +397,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       TextButton(
                         onPressed: _isLoading ? null : _cancelAndSignOut,
                         child: Text(
-                          'ยกเลิกและกลับหน้าเข้าสู่ระบบ',
+                          isTh
+                              ? 'ยกเลิกและกลับหน้าเข้าสู่ระบบ'
+                              : 'Cancel and return to sign in',
                           style: GoogleFonts.sarabun(
                             color: textMuted,
                             fontSize: 13,

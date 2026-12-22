@@ -1811,7 +1811,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                     color: widget.isWorked
                         ? accent
                         : Theme.of(context).textTheme.bodySmall?.color ??
-                              Colors.grey,
+                              AppColors.textMuted,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1855,7 +1855,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                     size: 18,
                     color:
                         Theme.of(context).textTheme.bodySmall?.color ??
-                        Colors.grey,
+                        AppColors.textMuted,
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -1864,7 +1864,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                       fontSize: 14,
                       color:
                           Theme.of(context).textTheme.bodySmall?.color ??
-                          Colors.grey,
+                          AppColors.textMuted,
                     ),
                   ),
                 ],
@@ -1914,7 +1914,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                                         Theme.of(
                                           context,
                                         ).textTheme.bodySmall?.color ??
-                                        Colors.grey,
+                                        AppColors.textMuted,
                                   ),
                                 ),
                               ),
@@ -1926,7 +1926,7 @@ class _DayDetailSheetState extends ConsumerState<_DayDetailSheet> {
                                       Theme.of(
                                         context,
                                       ).textTheme.bodySmall?.color ??
-                                      Colors.grey,
+                                      AppColors.textMuted,
                                 ),
                               ),
                             ],
